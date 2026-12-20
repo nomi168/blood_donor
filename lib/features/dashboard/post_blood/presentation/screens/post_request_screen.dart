@@ -3,6 +3,7 @@ import 'package:blood_donor/features/auth/data/models/user_model.dart';
 import 'package:blood_donor/features/auth/presentation/controllers/user_controller.dart';
 import 'package:blood_donor/features/dashboard/post_blood/presentation/controllers/post_request_controller.dart';
 import 'package:blood_donor/features/dashboard/post_blood/presentation/screens/map_request_screen.dart';
+import 'package:blood_donor/features/dashboard/widgets/app_map.dart';
 import 'package:blood_donor/features/dashboard/widgets/request_ticket.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
@@ -28,6 +29,19 @@ class _PostRequestScreenState extends State<PostRequestScreen> {
     'Check and send'
   ];
 
+  final ScrollController _scroll = ScrollController();
+
+  void _goTo(int step) {
+    setState(() => _step = step);
+    _scroll.jumpTo(0);
+  }
+
+  @override
+  void dispose() {
+    _scroll.dispose();
+    super.dispose();
+  }
+
   /// What still has to be filled in on this step, or null.
   String? _missing(PostRequestController form) {
     switch (_step) {
@@ -42,8 +56,10 @@ class _PostRequestScreenState extends State<PostRequestScreen> {
           return 'Enter the address of the hospital.';
         }
       case 2:
-        if (form.selectedImage == null) return "Add a photo of the doctor's slip.";
-        if (form.note.text.trim().isEmpty) return 'Write a short note for donors.';
+        if (form.selectedImage == null)
+          return "Add a photo of the doctor's slip.";
+        if (form.note.text.trim().isEmpty)
+          return 'Write a short note for donors.';
         if (!form.isTerm) return 'Accept the terms and conditions to continue.';
     }
     return null;
@@ -53,20 +69,19 @@ class _PostRequestScreenState extends State<PostRequestScreen> {
     final String? missing = _missing(form);
     if (missing != null) return AppSnack.info(missing);
     FocusScope.of(context).unfocus();
-    if (_step < 2) return setState(() => _step++);
+    if (_step < 2) return _goTo(_step + 1);
 
     final String time = form.selectedTime.format(context);
-    await form.getUserList(form.blood.text.trim());
-    await form.getUserLocationList();
+    await form.prepareDonors();
     if (!mounted) return;
     final UserModel user = UserController.to.userModel!;
     openPage(
       context,
       MapRequestScreen(
-        controller: form.controller,
         userList: form.userList,
         userLocationList: form.filteredList,
         imageList: form.imageList,
+        otherDonors: form.otherDonors,
         payload: {
           'taker_id': user.id,
           'email': user.email,
@@ -99,7 +114,7 @@ class _PostRequestScreenState extends State<PostRequestScreen> {
     return PopScope(
       canPop: _step == 0,
       onPopInvokedWithResult: (popped, _) {
-        if (!popped) setState(() => _step--);
+        if (!popped) _goTo(_step - 1);
       },
       child: GetBuilder<PostRequestController>(
         init: PostRequestController(bloodgroup: widget.blood ?? ''),
@@ -112,33 +127,48 @@ class _PostRequestScreenState extends State<PostRequestScreen> {
                 child: _StepDrops(step: _step, count: _titles.length),
               ),
               Expanded(
-                child: AnimatedSwitcher(
-                  duration: const Duration(milliseconds: 320),
-                  switchInCurve: Curves.easeOutCubic,
-                  switchOutCurve: Curves.easeInCubic,
-                  transitionBuilder: (child, animation) => FadeTransition(
-                    opacity: animation,
-                    child: SlideTransition(
-                      position: Tween(
-                              begin: const Offset(.08, 0), end: Offset.zero)
-                          .animate(animation),
-                      child: child,
+                child: SingleChildScrollView(
+                  controller: _scroll,
+                  padding: const EdgeInsets.fromLTRB(20, 4, 20, 24),
+                  child: Column(children: [
+                    // Outside the steps, so the map stays while they change
+                    _DonorsMap(form),
+                    const SizedBox(height: 24),
+                    AnimatedSwitcher(
+                      layoutBuilder: (current, previous) => Stack(
+                          alignment: Alignment.topCenter,
+                          children: [
+                            ...previous,
+                            if (current != null) current
+                          ]),
+                      duration: const Duration(milliseconds: 320),
+                      switchInCurve: Curves.easeOutCubic,
+                      switchOutCurve: Curves.easeInCubic,
+                      transitionBuilder: (child, animation) => FadeTransition(
+                        opacity: animation,
+                        child: SlideTransition(
+                          position: Tween(
+                                  begin: const Offset(.08, 0), end: Offset.zero)
+                              .animate(animation),
+                          child: child,
+                        ),
+                      ),
+                      child: Column(
+                        key: ValueKey(_step),
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          Text(_titles[_step],
+                              style: AppText.display.copyWith(fontSize: 30)),
+                          const SizedBox(height: 20),
+                          ...switch (_step) {
+                            0 => _bloodStep(form),
+                            1 => _placeStep(form),
+                            _ => _sendStep(form),
+                          },
+                        ],
+                      ),
                     ),
-                  ),
-                  child: ListView(
-                    key: ValueKey(_step),
-                    padding: const EdgeInsets.fromLTRB(20, 8, 20, 24),
-                    children: [
-                      Text(_titles[_step],
-                          style: AppText.display.copyWith(fontSize: 30)),
-                      const SizedBox(height: 20),
-                      ...switch (_step) {
-                        0 => _bloodStep(form),
-                        1 => _placeStep(form),
-                        _ => _sendStep(form),
-                      },
-                    ],
-                  ),
+                  ]),
                 ),
               ),
               Padding(
@@ -168,12 +198,10 @@ class _PostRequestScreenState extends State<PostRequestScreen> {
           Padding(
             padding: const EdgeInsets.only(bottom: 10),
             child: ChoiceTile(type,
-                height: 54,
-                selected: form.selectedBlood == type,
-                onTap: () {
-                  form.selectedBlood = type;
-                  form.update();
-                }),
+                height: 54, selected: form.selectedBlood == type, onTap: () {
+              form.selectedBlood = type;
+              form.update();
+            }),
           ),
         const SizedBox(height: 16),
         Text('How is the patient?', style: AppText.label),
@@ -183,12 +211,10 @@ class _PostRequestScreenState extends State<PostRequestScreen> {
             if (index > 0) const SizedBox(width: 10),
             Expanded(
               child: ChoiceTile(value.capitalizeFirst!,
-                  height: 54,
-                  selected: form.selectedValue == value,
-                  onTap: () {
-                    form.selectedValue = value;
-                    form.update();
-                  }),
+                  height: 54, selected: form.selectedValue == value, onTap: () {
+                form.selectedValue = value;
+                form.update();
+              }),
             ),
           ],
         ]),
@@ -266,16 +292,13 @@ class _PostRequestScreenState extends State<PostRequestScreen> {
           child: form.selectedImage != null
               ? Image.file(form.selectedImage!,
                   fit: BoxFit.cover, width: double.infinity)
-              : Column(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: [
-                      const Icon(Icons.add_a_photo_outlined,
-                          color: AppColors.red, size: 30),
-                      const SizedBox(height: 10),
-                      Text('Add a photo',
-                          style:
-                              AppText.label.copyWith(color: AppColors.red)),
-                    ]),
+              : Column(mainAxisAlignment: MainAxisAlignment.center, children: [
+                  const Icon(Icons.add_a_photo_outlined,
+                      color: AppColors.red, size: 30),
+                  const SizedBox(height: 10),
+                  Text('Add a photo',
+                      style: AppText.label.copyWith(color: AppColors.red)),
+                ]),
         ),
       ),
       const SizedBox(height: 20),
@@ -298,6 +321,41 @@ class _PostRequestScreenState extends State<PostRequestScreen> {
       }),
     ];
   }
+}
+
+/// Every donor with their blood group. The chosen group turns red.
+class _DonorsMap extends StatelessWidget {
+  final PostRequestController form;
+  const _DonorsMap(this.form);
+
+  @override
+  Widget build(BuildContext context) => Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Container(
+            height: (MediaQuery.sizeOf(context).height * .3).clamp(170, 260),
+            clipBehavior: Clip.antiAlias,
+            decoration: BoxDecoration(
+                color: AppColors.blush, borderRadius: dropRadius(26)),
+            child: AppMap(
+              isCard: true,
+              hospital: form.hospitalPlace,
+              area: form.area,
+              donors: form.donorPlaces,
+              radiusInKm: PostRequestController.radiusInKm.toDouble(),
+              problem: form.mapProblem,
+              onRetry: form.retryMap,
+            ),
+          ),
+          const SizedBox(height: 10),
+          Row(children: [
+            const Icon(Icons.water_drop_rounded,
+                color: AppColors.red, size: 18),
+            const SizedBox(width: 8),
+            Expanded(child: Text(form.donorsInWords, style: AppText.label)),
+          ]),
+        ],
+      );
 }
 
 class _PickerTile extends StatelessWidget {

@@ -60,7 +60,7 @@ class _MessageScreenState extends State<MessageScreen>
     setState(() => _sending = true);
     try {
       controller.latestMessageId = await controller.getLatestMessageID() + 1;
-      await controller.sendMessage({
+      final bool sent = await controller.sendMessage({
         // Stored the other way round: receiver_email is who wrote the message
         'sender_email': _email,
         'receiver_email': _isDonor ? chat.donorEmail : chat.takerEmail,
@@ -70,6 +70,7 @@ class _MessageScreenState extends State<MessageScreen>
         'time': _storedTime.format(DateTime.now()),
         'index': controller.latestMessageId
       });
+      if (!sent) return; // Keeps the text, to try again
       controller.message.clear();
     } finally {
       if (mounted) setState(() => _sending = false);

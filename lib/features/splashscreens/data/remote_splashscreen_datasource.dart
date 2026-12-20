@@ -16,7 +16,7 @@ class RemoteSplashscreenDatasource {
 
       if (querySnapshot.docs.isNotEmpty) {
         var doc = querySnapshot.docs.first;
-        return doc['version_code'];
+        return doc['version_code']?.toString();
       } else {
         logError('No banner data found!');
         return null;

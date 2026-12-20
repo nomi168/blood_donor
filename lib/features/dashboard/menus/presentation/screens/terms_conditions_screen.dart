@@ -20,7 +20,13 @@ class TermsConditionScreen extends StatelessWidget {
             final String? terms =
                 controller.adminTermsconditionModel?.termsCondition;
             if (accepted == null && terms == null) {
-              return const SkeletonList(itemHeight: 64);
+              return controller.isLoading
+                  ? const SkeletonList(itemHeight: 64)
+                  : EmptyView(
+                      title: 'The terms could not be loaded',
+                      message: 'Check your internet connection and try again.',
+                      actionLabel: 'Try again',
+                      onAction: controller.load);
             }
             return ListView(
               padding: const EdgeInsets.fromLTRB(20, 8, 20, 28),

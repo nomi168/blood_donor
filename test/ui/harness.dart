@@ -15,6 +15,8 @@ import 'package:get/get.dart';
 import 'package:google_maps_flutter_platform_interface/google_maps_flutter_platform_interface.dart';
 import 'package:sizer/sizer.dart';
 
+import 'fake_maps.dart';
+
 final GlobalKey _shot = GlobalKey();
 
 /// Set UI_SHOTS to a folder to also save every page as a PNG.
@@ -24,21 +26,8 @@ Future<void> prepareApp() async {
   TestWidgetsFlutterBinding.ensureInitialized();
   setupFirebaseCoreMocks();
   await Firebase.initializeApp();
-  GoogleMapsFlutterPlatform.instance = _FakeMaps();
+  GoogleMapsFlutterPlatform.instance = FakeMaps();
   await _loadFonts();
-}
-
-/// There is no native map in a test, so a plain area stands in for it.
-class _FakeMaps extends GoogleMapsFlutterPlatform {
-  @override
-  Widget buildViewWithConfiguration(
-    int creationId,
-    PlatformViewCreatedCallback onPlatformViewCreated, {
-    required MapWidgetConfiguration widgetConfiguration,
-    MapConfiguration mapConfiguration = const MapConfiguration(),
-    MapObjects mapObjects = const MapObjects(),
-  }) =>
-      const ColoredBox(color: Color(0xFFF3D3D7), child: SizedBox.expand());
 }
 
 Future<void> _loadFonts() async {
@@ -110,6 +99,12 @@ Future<void> saveShot(WidgetTester tester, String name) async {
   debugDisableShadows = false;
   tester.binding.reassembleApplication();
   await tester.pump(const Duration(milliseconds: 100));
+  // The map draws its pins as pictures, which needs real time
+  for (int i = 0; i < 8; i++) {
+    await tester
+        .runAsync(() => Future<void>.delayed(const Duration(milliseconds: 25)));
+    await tester.pump();
+  }
   await tester.runAsync(() async {
     for (final Element element in find.byType(Image).evaluate()) {
       await precacheImage((element.widget as Image).image, element,

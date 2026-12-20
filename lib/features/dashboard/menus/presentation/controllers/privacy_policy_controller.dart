@@ -20,6 +20,7 @@ void onInit() {
   Future<void> getPrivacyPolicyData() async {
     isLoading = true;
     privacy_policy = '';
+    update();
 
     privacy_policy = await getPrivacyPolicy() ?? '';
     isLoading = false;

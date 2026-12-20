@@ -17,6 +17,9 @@ class UserSwitcherScreen extends StatelessWidget {
         child: GetBuilder<UserSwticherController>(
           init: UserSwticherController(),
           builder: (controller) {
+            if (controller.isLoading) {
+              return const Center(child: CircularProgressIndicator());
+            }
             if (current == 'taker' && !controller.checkExistDonor) {
               return const EmptyView(
                 title: 'This is a taker account',

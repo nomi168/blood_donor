@@ -1,15 +1,14 @@
+import 'package:blood_donor/core/utils/push.dart';
 import 'package:blood_donor/common/ui/feedback.dart';
-import 'dart:convert';
 
+import 'package:blood_donor/core/utils/accept_request.dart';
 import 'package:blood_donor/core/utils/console_logs.dart';
+import 'package:blood_donor/core/utils/request_expiry.dart';
 import 'package:blood_donor/core/utils/donation_cooldown.dart';
 import 'package:blood_donor/features/auth/presentation/controllers/user_controller.dart';
 import 'package:blood_donor/features/dashboard/feeds/data/models/chat_request_model.dart';
 import 'package:blood_donor/features/dashboard/feeds/data/models/feed_taker_model.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
-import 'package:flutter/services.dart';
-import 'package:googleapis_auth/auth_io.dart' as auth;
-import 'package:http/http.dart' as http;
 
 class RemoteFeedDatasource {
   RemoteFeedDatasource._privateController();
@@ -30,11 +29,9 @@ class RemoteFeedDatasource {
 
       if (querySnapshot.docs.isNotEmpty) {
         for (var doc in querySnapshot.docs) {
-          if (doc['email'] == UserController.to.userModel!.email) {
-            continue;
-          } else {
-            takerList.add(
-                FeedTakerModel.fromJson(doc.data() as Map<String, dynamic>));
+          final data = doc.data() as Map<String, dynamic>;
+          if (data['email'] != UserController.to.userModel?.email) {
+            takerList.add(FeedTakerModel.fromJson(data));
           }
         }
       } else {
@@ -59,13 +56,13 @@ class RemoteFeedDatasource {
           .get();
 
       if (senderSnapshot.docs.isNotEmpty) {
-        AppSnack.error("Already Send Chat Request to ${payload['recipientEmail']}");
+        AppSnack.info("You have already asked to chat with ${payload['name']}.");
 
         return false;
       }
 
       await _firestore.collection('chat_request').add(payload);
-      AppSnack.success("Sending chat request is successfully.");
+      AppSnack.success("Your chat request has been sent.");
 
       return true;
     } catch (error) {
@@ -73,85 +70,20 @@ class RemoteFeedDatasource {
     }
   }
 
-  Future<void> sendNotification(String email) async {
-    try {
-      String projectId = 'blood-app-8f4c2';
-
-      QuerySnapshot querySnapshot = await FirebaseFirestore.instance
-          .collection('users')
-          .where('email', isEqualTo: email)
-          .get();
-      if (querySnapshot.docs.isNotEmpty) {
-        DocumentSnapshot userDoc = querySnapshot.docs.first;
-        String deviceToken = userDoc['deviceToken'];
-
-        var data = {
-          'message': {
-            'token': deviceToken,
-            'notification': {
-              'title': 'Blood Request Accepted',
-              'body':
-                  'Good news! ${UserController.to.userModel!.firstname} ${UserController.to.userModel!.lastname} has accepted your blood request.',
-            },
-            'android': {
-              'priority': 'HIGH', // ✅ Correct place for priority
-              'notification': {
-                'sound': 'custom_sound', // ✅ Do NOT include .wav extension
-                'default_vibrate_timings': true,
-                'icon': 'ic_blood_request', // Optional custom icon name
-                'color': '#DE0A1E',
-              },
-            },
-            'apns': {
-              'payload': {
-                'aps': {
-                  'sound': 'custom_sound.wav',
-                  'alert': {
-                    'title': 'Blood Request Accepted',
-                    'body':
-                        'Good news! ${UserController.to.userModel!.firstname} ${UserController.to.userModel!.lastname} has accepted your blood request.',
-                  },
-                },
-              },
-            },
-            'data': {
-              'type': 'blood_accept_notification',
-              'id': 'Nomi12345',
-            },
-          },
-        };
-
-        // Generate OAuth2 token using service account
-        var jsonString = await rootBundle.loadString('images/json/key1.json');
-        var clientCredentials =
-            auth.ServiceAccountCredentials.fromJson(jsonString);
-        // var clientCredentials = auth.ServiceAccountCredentials.fromJson(
-        //     await File('images/json/key.json').readAsString());
-        var scopes = ['https://www.googleapis.com/auth/firebase.messaging'];
-        var client =
-            await auth.clientViaServiceAccount(clientCredentials, scopes);
-
-        var response = await http.post(
-          Uri.parse(
-              'https://fcm.googleapis.com/v1/projects/$projectId/messages:send'),
-          headers: {
-            'Authorization': 'Bearer ${client.credentials.accessToken.data}',
-            'Content-Type': 'application/json',
-          },
-          body: jsonEncode(data),
-        );
-
-        if (response.statusCode == 200) {
-          logSuccess('Notification sent successfully to user: ${userDoc.id}');
-        } else {
-          logError(
-              'Failed to send notification to user: ${userDoc.id}. Status code: ${response.statusCode}');
-          logError('Response body: ${response.body}');
-        }
-      }
-    } catch (e) {
-      rethrow;
-    }
+  /// Tells [email] that the user has accepted their request, or with
+  /// [wantsToChat] that the user would like to talk to them.
+  Future<void> sendNotification(String email,
+      {bool wantsToChat = false}) async {
+    final user = UserController.to.userModel!;
+    final String name = '${user.firstname} ${user.lastname}';
+    await Push.sendToEmail(email,
+        title: wantsToChat ? 'Chat request' : 'Blood Request Accepted',
+        body: (_) => wantsToChat
+            ? '$name wants to chat with you about your blood request.'
+            : 'Good news! $name has accepted your blood request.',
+        type: wantsToChat
+            ? 'chat_request_notification'
+            : 'blood_accept_notification');
   }
 
   Future<bool?> getavailableDonor(String email) async {
@@ -186,27 +118,10 @@ class RemoteFeedDatasource {
           .get();
 
       if (querySnapshot.docs.isNotEmpty) {
-        chatList = querySnapshot.docs.map((doc) {
-          Timestamp? timestamp = doc['timestamp'];
-          // DateTime dateTime = timestamp!.toDate();
-          // String formattedTime =
-          //     DateFormat('yyyy-MM-dd HH:mm:ss').format(dateTime);
-
-          return ChatRequestModel(
-            receiverId: doc['receiver_id'],
-            senderId: doc['sender_id'],
-            senderEmail: doc['senderEmail'],
-            name: doc['name'],
-            receiverImage: doc['receiverimage'],
-            image: doc['image'],
-            senderName: doc['senderName'],
-            senderNumber: doc['senderNumber'],
-            recipientEmail: doc['recipientEmail'],
-            recipientNumber: doc['recipientNumber'],
-            status: doc['status'],
-            timestamp: timestamp,
-          );
-        }).toList();
+        chatList = [
+          for (final doc in querySnapshot.docs)
+            ChatRequestModel.fromJson(doc.data() as Map<String, dynamic>)
+        ];
       } else {
         // showCustomSnackBar(navigatorKey.currentContext!,
         //     message: 'No pending chat requests found');
@@ -340,24 +255,19 @@ class RemoteFeedDatasource {
     }
   }
 
-  Future<void> updateChatRequest(String senderEmail) async {
+  Future<void> updateChatRequest(
+      String senderEmail, String recipientEmail) async {
     try {
       final FirebaseFirestore _firestore = FirebaseFirestore.instance;
 
-      final QuerySnapshot senderSnapshot = await _firestore
+      final QuerySnapshot requests = await _firestore
           .collection('chat_request')
-          .where('recipientEmail', isEqualTo: senderEmail)
+          .where('senderEmail', isEqualTo: senderEmail)
+          .where('recipientEmail', isEqualTo: recipientEmail)
           .get();
 
-      if (senderSnapshot.docs.isNotEmpty) {
-        logSuccess(
-            'Sender email already exists. Updating status to "accepting"');
-
-        final DocumentReference docRef = senderSnapshot.docs.first.reference;
-
-        await docRef.update({'status': 'accepting'});
-
-        return;
+      for (final doc in requests.docs) {
+        await doc.reference.update({'status': 'accepting'});
       }
     } catch (error) {
       rethrow;
@@ -365,98 +275,11 @@ class RemoteFeedDatasource {
   }
 
   Future<void> aceeptingNotification(String email) async {
-    try {
-      String projectId = 'blood-app-8f4c2';
-
-      // Fetch all users from Firestore who are donors
-      QuerySnapshot querySnapshot = await FirebaseFirestore.instance
-          .collection('users')
-          .where('email', isEqualTo: email)
-          .get();
-
-      // Iterate over each user document
-      for (QueryDocumentSnapshot userDoc in querySnapshot.docs) {
-        // Get the device token and email from the user document
-        String deviceToken = userDoc['deviceToken'];
-
-        print("Device Token $deviceToken");
-
-        var data = {
-          'message': {
-            'token': deviceToken,
-            'notification': {
-              'title': 'Request Accept',
-              'body': 'You have in Chat.',
-            },
-            'apns': {
-              'payload': {
-                'aps': {
-                  'sound': 'custom_sound.wav',
-                }
-              }
-            },
-            'data': {'type': 'request_notification', 'id': 'Nomi12345'}
-          }
-        };
-
-        // Send notification to the device
-        var jsonString = await rootBundle.loadString('images/json/key1.json');
-        var clientCredentials =
-            auth.ServiceAccountCredentials.fromJson(jsonString);
-
-        var scopes = ['https://www.googleapis.com/auth/firebase.messaging'];
-        var client =
-            await auth.clientViaServiceAccount(clientCredentials, scopes);
-
-        var response = await http.post(
-          Uri.parse(
-              'https://fcm.googleapis.com/v1/projects/$projectId/messages:send'),
-          headers: {
-            'Authorization': 'Bearer ${client.credentials.accessToken.data}',
-            'Content-Type': 'application/json',
-          },
-          body: jsonEncode(data),
-        );
-
-        // Check response status
-        if (response.statusCode == 200) {
-          logSuccess('Notification sent successfully to user: ${userDoc.id}');
-        } else {
-          logError(
-              'Failed to send notification to user: ${userDoc.id}. Status code: ${response.statusCode}');
-          logError('Response body: ${response.body}');
-        }
-      }
-    } catch (e) {
-      logError('Error sending notification: $e');
-    }
+    await Push.sendToEmail(email,
+        title: 'Request Accept', body: (_) => 'You have in Chat.');
   }
 
-  Future<void> deleteExpiredRequests() async {
-    try {
-      dynamic payload = {'status': true};
-      final firestore = FirebaseFirestore.instance;
-      // Calculate the timestamp for 24 hours ago
-      DateTime twentyFourHoursAgo =
-          DateTime.now().subtract(Duration(hours: 24));
-      Timestamp twentyFourHoursAgoTimestamp =
-          Timestamp.fromDate(twentyFourHoursAgo);
-
-      // Get all requests older than 24 hours
-      QuerySnapshot querySnapshot = await firestore
-          .collection('taker')
-          .where('createdAt', isLessThanOrEqualTo: twentyFourHoursAgoTimestamp)
-          .get();
-
-      // Delete each expired document
-      for (var doc in querySnapshot.docs) {
-        await firestore.collection('taker').doc(doc.id).update(payload);
-      }
-    } catch (e) {
-      rethrow;
-    }
-  }
-  
+  Future<void> deleteExpiredRequests() => closeExpiredRequests();
 
   Future<void> updateAppStatus(bool isActive) async {
     try {
@@ -478,32 +301,8 @@ class RemoteFeedDatasource {
     }
   }
 
-  Future<bool> aceeptDonationRequest(Map<String, dynamic> payload) async {
-    try {
-      final FirebaseFirestore _firestore = FirebaseFirestore.instance;
-
-      QuerySnapshot querySnapshot = await FirebaseFirestore.instance
-          .collection('acceptdonation')
-          .where('donor_email', isEqualTo: payload['donor_email'])
-          .where('is_delete', isEqualTo: false)
-          .get();
-
-      if (querySnapshot.docs.isEmpty) {
-        DocumentReference docRef =
-            await _firestore.collection('acceptdonation').add(payload);
-        String documentId = docRef.id;
-
-        await docRef.update({
-          'id': documentId,
-        });
-        return true;
-      } else {
-        return false;
-      }
-    } catch (error) {
-      rethrow;
-    }
-  }
+  Future<AcceptResult> aceeptDonationRequest(Map<String, dynamic> payload) =>
+      acceptRequest(payload);
 
   Future<bool> checkUserCnicVerification(String card) async {
     try {
@@ -607,29 +406,65 @@ class RemoteFeedDatasource {
     }
   }
 
-  Future<bool> deleteBloodRequest(bool isActive) async {
-    try {
-      String userEmail = UserController.to.userModel!.email;
-      QuerySnapshot querySnapshot = await FirebaseFirestore.instance
-          .collection('taker')
-          .where('email', isEqualTo: userEmail)
-          .where('status', isEqualTo: false)
-          .get();
+  /// Closes the user's open request [takerId]. A donor who has accepted it and
+  /// hasn't given blood yet is released.
+ 
+Future<bool> deleteBloodRequest(String? takerId) async {
+  try {
+    final firestore = FirebaseFirestore.instance;
 
-      if (querySnapshot.docs.isNotEmpty) {
-        String userId = querySnapshot.docs.first.id;
-        await FirebaseFirestore.instance
-            .collection('taker')
-            .doc(userId)
-            .update({'status': isActive});
-        return true;
-      } else {
-        return false;
+    final requests = await firestore
+        .collection('taker')
+        .where(
+          'email',
+          isEqualTo: UserController.to.userModel!.email,
+        )
+        .where('status', isEqualTo: false)
+        .get();
+
+    if (requests.docs.isEmpty) return false;
+
+    // Find matching request without firstWhere/orElse
+    QueryDocumentSnapshot<Map<String, dynamic>>? request;
+
+    for (final doc in requests.docs) {
+      if (doc.data()['taker_id'] == takerId) {
+        request = doc;
+        break;
       }
-    } catch (e) {
-      rethrow;
     }
+
+    if (request == null) return false;
+
+    await request.reference.update({
+      'status': true,
+    });
+
+    if (takerId == null) return true;
+
+    final accepted = await firestore
+        .collection('acceptdonation')
+        .where('takerid', isEqualTo: takerId)
+        .where('is_delete', isEqualTo: false)
+        .get();
+
+    for (final doc in accepted.docs) {
+      if (doc.data()['status'] == true) continue;
+
+      await doc.reference.update({
+        'is_delete': true,
+        'received_status': true,
+        'taker_received_status': true,
+      });
+    }
+
+    return true;
+  } catch (e) {
+    logError('Delete blood request error: $e');
+    return false;
   }
+}
+
   //   Future<void> checkAvailabilityDonor() async {
   //   final firestore = FirebaseFirestore.instance;
 

@@ -59,9 +59,11 @@ class ChatRequestController extends GetxController {
     }
   }
 
-  Future<void> updateChatRequest(String email) async {
+  Future<void> updateChatRequest(
+      String senderEmail, String recipientEmail) async {
     try {
-      return await _feedRepository.updateChatRequest(email);
+      return await _feedRepository.updateChatRequest(
+          senderEmail, recipientEmail);
     } catch (e) {
       Helper.handleError(e, 'Error while updating status!');
       rethrow;

@@ -1,8 +1,10 @@
 import 'dart:async';
 
+import 'package:blood_donor/features/auth/data/models/user_model.dart';
 import 'package:blood_donor/features/dashboard/post_blood/data/models/user_location_model.dart';
 import 'package:blood_donor/features/dashboard/post_blood/domain/repository_post_request.dart';
 import 'package:blood_donor/features/dashboard/post_blood/presentation/controllers/map_request_controller.dart';
+import 'package:blood_donor/features/dashboard/post_blood/presentation/controllers/post_request_controller.dart';
 import 'package:blood_donor/main.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_easyloading/flutter_easyloading.dart';
@@ -23,6 +25,30 @@ class _FakeRepository implements RepositoryPostRequest {
     return true;
   }
 
+  bool isOffline = false;
+
+  @override
+  Future<List<UserModel>> getUserData(String blood) async {
+    if (isOffline) throw Exception('offline');
+    expect(blood, isEmpty, reason: 'the map shows every blood group');
+    return [
+      for (final (id, group) in [('1', 'A+'), ('2', 'O-'), ('3', 'A+')])
+        UserModel.fromJson({'id': id, 'bloodgroup': group, 'type': 'donor'})
+    ];
+  }
+
+  @override
+  Future<List<UserLocationModel>> getDonorLocations() async => [
+        for (final (id, place) in [
+          ('1', '31.51, 74.30'),
+          ('2', '31.50, 74.31'),
+          ('3', '33.68, 73.04'), // another city
+          ('4', '31.50, 74.30'), // not a donor
+          ('1', 'bad address'),
+        ])
+          UserLocationModel(userId: id, userName: '', userLcoation: place)
+      ];
+
   @override
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }
@@ -32,8 +58,7 @@ class _FakeGeocoding extends GeocodingPlatform {
   Future<List<Location>> locationFromAddress(String address) async {
     if (address == 'bad address') throw const NoResultFoundException();
     return [
-      Location(
-          latitude: 31.5, longitude: 74.3, timestamp: DateTime(2026, 1, 1))
+      Location(latitude: 31.5, longitude: 74.3, timestamp: DateTime(2026, 1, 1))
     ];
   }
 }
@@ -59,11 +84,12 @@ void main() {
     ));
     return MapRequestController(
       payload: {'location': 'hospital', 'name': 'Sara', 'blood': 'A+'},
-      controller: Completer(),
       userList: [],
       locationList: [
-        UserLocationModel(userId: '1', userName: 'x', userLcoation: 'bad address'),
-        UserLocationModel(userId: '2', userName: 'y', userLcoation: 'good address'),
+        UserLocationModel(
+            userId: '1', userName: 'x', userLcoation: 'bad address'),
+        UserLocationModel(
+            userId: '2', userName: 'y', userLcoation: 'good address'),
       ],
       imageList: [],
       postRequest: repository,
@@ -109,5 +135,80 @@ void main() {
     await settle(tester);
     expect(repository.posts, 2);
     expect(find.text('Blood is Successfully Requested'), findsOneWidget);
+  });
+
+  group('the map in the form', () {
+    Future<PostRequestController> open(WidgetTester tester) async {
+      await start(tester);
+      final form = Get.put(
+          PostRequestController(bloodgroup: 'A+', postRequest: repository));
+      await settle(tester);
+      return form;
+    }
+
+    List<String> shown(PostRequestController form, {bool? near}) => [
+          for (final it in form.donorPlaces)
+            if (near == null || it.near == near) it.group
+        ];
+
+    testWidgets('shows donors of every blood group', (tester) async {
+      final form = await open(tester);
+      expect(shown(form), unorderedEquals(['A+', 'A+', 'O-']));
+      expect(form.isFindingDonors, isFalse);
+      expect(form.donorsInWords, '3 donors, 2 with A+');
+
+      form.blood.text = 'O-';
+      expect(shown(form, near: true), ['O-']);
+    });
+
+    testWidgets('finds the hospital while the address is typed',
+        (tester) async {
+      final form = await open(tester);
+      form.location.text = 'bad address';
+      await settle(tester);
+      expect(form.mapProblem, 'This address is not on the map.');
+
+      form.location.text = 'hospital';
+      await settle(tester);
+      expect(form.mapProblem, isNull);
+      expect(form.hospitalPlace, isNotNull);
+      expect(shown(form, near: true), ['A+'], reason: 'one is too far');
+      expect(form.donorsInWords, '2 donors within 5 km, 1 with A+');
+    });
+
+    testWidgets('only the right blood group is asked', (tester) async {
+      final form = await open(tester);
+      form.prepareDonors();
+      await settle(tester);
+      expect(form.userList.map((it) => it.id), ['1', '3']);
+      expect(form.filteredList.map((it) => it.userId), ['1', '3', '1']);
+      expect(form.otherDonors.map((it) => it.group), ['O-']);
+    });
+
+    testWidgets('can be tried again', (tester) async {
+      repository.isOffline = true;
+      final form = await open(tester);
+      expect(form.mapProblem, contains('could not be loaded'));
+      repository.isOffline = false;
+      form.retryMap();
+      await settle(tester);
+      expect(form.mapProblem, isNull);
+      expect(form.spots, hasLength(3));
+    });
+  });
+
+  testWidgets('the last map also shows the other blood groups', (tester) async {
+    final first = await start(tester);
+    final controller = Get.put(MapRequestController(
+        payload: first.payload,
+        userList: [],
+        locationList: first.locationList,
+        imageList: [],
+        otherDonors: [(address: '31.50, 74.31', group: 'O-')],
+        postRequest: repository));
+    await settle(tester);
+    expect([for (final it in controller.donorPlaces) (it.group, it.near)],
+        [('A+', true), ('O-', false)]);
+    expect(controller.nearbyDonors, ['good address']);
   });
 }

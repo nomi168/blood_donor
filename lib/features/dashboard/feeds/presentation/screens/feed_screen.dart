@@ -123,7 +123,9 @@ class _FeedTicketState extends State<_FeedTicket> {
       'status': 'pending',
       'timestamp': FieldValue.serverTimestamp(),
     });
-    if (sent) controller.sendNotification(taker.email!);
+    if (sent) {
+      controller.sendNotification(taker.email ?? '', wantsToChat: true);
+    }
   }
 
   Future<void> _accept() async {
@@ -132,8 +134,9 @@ class _FeedTicketState extends State<_FeedTicket> {
       return AppSnack.info(
           'This patient needs ${taker.blood}. Your blood group is ${user.bloodgroup}.');
     }
-    final bool verified = await controller.checkUserCnicVerification(user.email);
-    if (!mounted) return;
+    final bool? verified =
+        await controller.checkUserCnicVerification(user.email);
+    if (!mounted || verified == null) return;
     if (!verified) {
       showCnicRequired(context);
       return;
@@ -148,7 +151,6 @@ class _FeedTicketState extends State<_FeedTicket> {
     Navigator.of(context, rootNavigator: true).push(
       MaterialPageRoute(
         builder: (_) => MapOnDonator(
-          mapController: controller.controllers,
           payload: {
             'id': '',
             'takerid': taker.takerId,

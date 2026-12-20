@@ -1,3 +1,4 @@
+import 'package:blood_donor/core/utils/accept_request.dart';
 import 'package:blood_donor/features/dashboard/feeds/data/datasource/remote_feed_datasource.dart';
 import 'package:blood_donor/features/dashboard/feeds/data/models/chat_request_model.dart';
 import 'package:blood_donor/features/dashboard/feeds/data/models/feed_taker_model.dart';
@@ -27,9 +28,11 @@ class FeedRepository {
     }
   }
 
-  Future<void> sendNotification(String email) async {
+  Future<void> sendNotification(String email,
+      {bool wantsToChat = false}) async {
     try {
-      return await _feedDatasource.sendNotification(email);
+      return await _feedDatasource.sendNotification(email,
+          wantsToChat: wantsToChat);
     } catch (e) {
       rethrow;
     }
@@ -67,9 +70,11 @@ class FeedRepository {
     }
   }
 
-  Future<void> updateChatRequest(String email) async {
+  Future<void> updateChatRequest(
+      String senderEmail, String recipientEmail) async {
     try {
-      return await _feedDatasource.updateChatRequest(email);
+      return await _feedDatasource.updateChatRequest(
+          senderEmail, recipientEmail);
     } catch (e) {
       rethrow;
     }
@@ -91,7 +96,7 @@ class FeedRepository {
     }
   }
 
-  Future<bool> aceeptDonationRequest(Map<String, dynamic> payload) async {
+  Future<AcceptResult> aceeptDonationRequest(Map<String, dynamic> payload) async {
     try {
       return await _feedDatasource.aceeptDonationRequest(payload);
     } catch (e) {
@@ -131,9 +136,9 @@ class FeedRepository {
     }
   }
 
-  Future<bool> deleteBloodRequest(bool isActive) async {
+  Future<bool> deleteBloodRequest(String? takerId) async {
     try {
-      return await _feedDatasource.deleteBloodRequest(isActive);
+      return await _feedDatasource.deleteBloodRequest(takerId);
     } catch (e) {
       rethrow;
     }

@@ -12,9 +12,7 @@ class CardScanningScreen extends StatelessWidget {
       BuildContext context, CardScanningController controller) async {
     final bool eligible;
     try {
-      eligible = controller.isEligible(
-          dob: controller.dobTEController.text,
-          doi: controller.doiTEController.text);
+      eligible = controller.isEligible(dob: controller.dobTEController.text);
     } on FormatException {
       return AppSnack.error(
           'The dates on the card could not be read. Please scan it again.');

@@ -117,7 +117,7 @@ class BloodJourneyController extends GetxController {
 
           // Fetch the directions from Google Directions API
           String url =
-              "https://maps.googleapis.com/maps/api/directions/json?origin=${fromLocation.latitude},${fromLocation.longitude}&destination=${toLocation.latitude},${toLocation.longitude}&key=AIzaSyAn6fh8krl1H-wflk6gHJ2aWoFEGAuaseI";
+              "https://maps.googleapis.com/maps/api/directions/json?origin=${fromLocation.latitude},${fromLocation.longitude}&destination=${toLocation.latitude},${toLocation.longitude}&key=AIzaSyC0t7rU7N_NM5EJDsRAVpVYZrYWmUWwmPY";
 
           var response = await http.get(Uri.parse(url));
           Map<String, dynamic> data = jsonDecode(response.body);

@@ -1,6 +1,7 @@
 import 'dart:io';
 
 import 'package:blood_donor/common/ui/ui.dart';
+import 'package:blood_donor/core/utils/console_logs.dart';
 import 'package:camera/camera.dart';
 import 'package:flutter/material.dart';
 
@@ -29,6 +30,18 @@ class _FaceScanCameraState extends State<FaceScanCamera>
   }
 
   Future<void> initCamera() async {
+    try {
+      await _openCamera();
+    } catch (e) {
+      logError('Camera failed: $e');
+      if (!mounted) return;
+      Navigator.pop(context);
+      AppSnack.error(
+          'The camera could not be opened. Allow it in your phone settings.');
+    }
+  }
+
+  Future<void> _openCamera() async {
     final List<CameraDescription> cameras = await availableCameras();
     if (cameras.isEmpty) return;
     final CameraDescription selected = cameras.firstWhere(

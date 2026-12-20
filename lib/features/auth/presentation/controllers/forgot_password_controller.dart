@@ -20,14 +20,16 @@ class ForgotPasswordController extends GetxController {
   // bool isClicked = false;
   // bool isClicked1 = false;
 
-  Future<bool> checkEmail(String email) async {
+  /// True when no account uses [email] yet, null when it could not be
+  /// checked (the reason has already been shown).
+  Future<bool?> checkEmail(String email) async {
     try {
       showLoader('please wait...');
       // showCustomLoader(navigatorKey.currentContext!);
       return await _authRepository.checkEmail(email);
     } catch (e) {
       Helper.handleError(e, "Error while checking email!");
-      return false;
+      return null;
     } finally {
       
       await EasyLoading.dismiss();

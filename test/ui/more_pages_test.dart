@@ -54,8 +54,9 @@ import 'package:flutter/material.dart';
 import 'package:flutter_contacts/flutter_contacts.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:get/get.dart';
-import 'package:google_maps_flutter/google_maps_flutter.dart';
+import 'package:google_maps_flutter/google_maps_flutter.dart' show LatLng;
 
+import 'fake_maps.dart';
 import 'fakes.dart';
 import 'harness.dart';
 
@@ -108,10 +109,12 @@ class _ChatRequests extends ChatRequestController {
 }
 
 class _MapDonate extends MapDonateController {
-  _MapDonate(Map<String, dynamic> payload)
-      : super(payload: payload, mapController: Completer());
+  _MapDonate(Map<String, dynamic> payload) : super(payload: payload);
   @override
-  void onInit() => shortdistance = 6.2;
+  void onInit() {
+    hospital = fakeHospital;
+    mapProblem = 'Turn on your location to see the way.';
+  }
 }
 
 class _PostRequest extends PostRequestController {
@@ -125,18 +128,30 @@ class _PostRequest extends PostRequestController {
     location.text = longAddress;
     selectedDate = DateTime(2026, 12, 22);
     selectedTime = const TimeOfDay(hour: 16, minute: 30);
+    hospitalPlace = fakeHospital;
+    spots = [
+      for (final it in _MapRequest(6).donorPlaces)
+        (place: it.place, group: it.group)
+    ];
   }
 }
 
 class _MapRequest extends MapRequestController {
   _MapRequest(int found)
       : super(
-            payload: _payload,
-            controller: Completer(),
-            userList: [],
-            locationList: [],
-            imageList: []) {
+            payload: _payload, userList: [], locationList: [], imageList: []) {
     nearbyDonors = List.filled(found, 'x');
+    hospital = fakeHospital;
+    donorPlaces = [
+      for (int i = 0; i < found + 4; i++)
+        (
+          place: LatLng(
+              fakeHospital.latitude + .012 * (i % 5 - 2) + .003 * i % .01,
+              fakeHospital.longitude + .011 * ((i * 3) % 7 - 3)),
+          near: i < found,
+          group: i < found ? 'AB+' : const ['A+', 'O-', 'B+', 'O+'][i % 4]
+        )
+    ];
     isSearching = false;
   }
   @override
@@ -295,8 +310,7 @@ void main() {
             size: size);
         signIn('donor');
         Get.put<MapDonateController>(_MapDonate(_payload));
-        await showPage(t, 'feed_map$s',
-            MapOnDonator(payload: _payload, mapController: Completer()),
+        await showPage(t, 'feed_map$s', MapOnDonator(payload: _payload),
             size: size);
       });
       testWidgets('own requests', (t) async {
@@ -323,7 +337,6 @@ void main() {
               'post_map_$found$s',
               MapRequestScreen(
                   payload: _payload,
-                  controller: Completer<GoogleMapController>(),
                   userList: const [],
                   userLocationList: const [],
                   imageList: const []),

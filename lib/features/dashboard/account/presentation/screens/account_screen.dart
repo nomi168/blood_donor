@@ -47,9 +47,9 @@ class _AccountScreenState extends State<AccountScreen>
   }
 
   Future<void> _verifyCnic(AccountController controller) async {
-    final bool verified = await controller
+    final bool? verified = await controller
         .checkUserCnicVerification(UserController.to.userModel!.email);
-    if (!mounted) return;
+    if (!mounted || verified == null) return;
     if (verified) {
       AppSnack.success('Your CNIC is already verified.');
     } else {

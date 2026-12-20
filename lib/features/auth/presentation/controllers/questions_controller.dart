@@ -32,15 +32,14 @@ class QuestionsController extends GetxController {
   }
 
   Future<void> getNotificationToken() async {
-    String token1 = await notificationServices.getDeviceToken();
-    token = token1;
+    token = await notificationServices.getDeviceToken() ?? '';
     update();
   }
 
   Future<bool> addUser(Map<String,dynamic> payload, {bool flag = false}) async {
     try {
       showLoader('adding user...');
-      return await _authRepository.addUser(payload);
+      return await _authRepository.addUser(payload, flag: flag);
     } catch (e) {
       Helper.handleError(e, 'Error while adding user!');
       return false;
@@ -51,7 +50,7 @@ class QuestionsController extends GetxController {
 
   Future<void> usereligible(String id, {bool flag = false}) async {
     try {
-      return await _authRepository.usereligible(id);
+      return await _authRepository.usereligible(id, flag: flag);
     } catch (e) {
       Helper.handleError(e, 'Error while checking user eligible!');
     }

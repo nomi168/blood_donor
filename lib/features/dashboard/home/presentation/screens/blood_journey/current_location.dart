@@ -15,32 +15,21 @@ class CurrentLocationScreen extends StatelessWidget {
       init: CurrentLocationController(model: model),
       builder: (controller) => MapPage(
         mapShare: .6,
-        map: AppMap(
-          onMapCreated: (map) {
-            if (!controller.controllers.isCompleted) {
-              controller.controllers.complete(map);
-            }
-          },
-          myLocationEnabled: true,
-          polylines: controller.polylines,
-          circles: controller.circles,
-        ),
-        actions: [
-          MapButton(Icons.my_location_rounded,
-              tooltip: 'Show the route again',
-              onTap: controller.getCurrentLocation),
-        ],
+        map: AppMap.way(controller,
+            donorIsMe: true,
+            isTravelling: true,
+            followDonor: true,
+            onRetry: () => controller.loadMap(openSettings: true)),
         children: [
-          Obx(
-            () => RouteVessel(
-              fromLabel: 'You',
-              toLabel: model.hospitalName,
-              fromImage: model.donorImage,
-              fromName: model.donorName,
-              eta: formatEta(controller.hours.value, controller.minutes.value,
-                  controller.seconds.value),
-              distanceInKm: controller.distanceInKm.value,
-            ),
+          RouteVessel(
+            fromLabel: 'You',
+            toLabel: model.hospitalName,
+            fromImage: model.donorImage,
+            fromName: model.donorName,
+            eta: formatEta(
+                controller.hours, controller.minutes, controller.seconds),
+            distanceInKm: controller.kmToGo,
+            isLoading: controller.isMapLoading,
           ),
           const SizedBox(height: 16),
           DetailRow('Going to', model.location),

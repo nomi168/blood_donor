@@ -5,7 +5,6 @@ import 'package:blood_donor/features/auth/presentation/controllers/user_controll
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:firebase_storage/firebase_storage.dart';
-import 'package:get/get.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 class RemoteAuthDataSource {
@@ -230,10 +229,7 @@ class RemoteAuthDataSource {
         prefs.setString('user_email', paylaod['email']);
         AppSnack.success("Add user successfully!");
 
-        await Get.put(UserController(), permanent: true);
-        // UserController.to.userModel = result;
-        // UserController.to.isUserData = true;
-        // controller.update();
+        UserController.signIn(UserModel.fromJson(paylaod));
 
         return true;
       }
@@ -354,8 +350,8 @@ class RemoteAuthDataSource {
 
         SharedPreferences prefs = await SharedPreferences.getInstance();
         prefs.setString('user_email', payload['email']);
-        Get.put(UserController(), permanent: true);
         prefs.setString('user_uid', userDoc.id);
+        UserController.signIn(updatedUser);
         return updatedUser;
       }
       return null;

@@ -9,15 +9,13 @@ import 'package:blood_donor/features/dashboard/home/presentation/screens/dashboa
 import 'package:blood_donor/features/dashboard/widgets/map_page.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
-import 'package:google_maps_flutter/google_maps_flutter.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 /// The donor's side of an accepted request.
 class DonorLocationScreen extends StatelessWidget {
   final DonateAcceptModel donateModel;
-  final Completer<GoogleMapController> mapController;
   const DonorLocationScreen(
-      {super.key, required this.donateModel, required this.mapController});
+      {super.key, required this.donateModel});
 
   Future<void> _tellOnTheWay(DonorLocationController controller) async {
     controller.tapCount++;
@@ -47,18 +45,14 @@ class DonorLocationScreen extends StatelessWidget {
     }
     AppSnack.success('${donateModel.fullname} knows you have arrived.');
     final SharedPreferences prefs = await SharedPreferences.getInstance();
-    if (prefs.getBool('ID_${donateModel.id}') ?? false) {
-      controller.tapCountReceived = 2;
-      controller.update();
-    } else {
-      await prefs.setBool('ID_${donateModel.id}', true);
-    }
+    await prefs.setBool(toldArrivedKey(donateModel.id), true);
   }
 
   Future<void> _cancel(
       BuildContext context, DonorLocationController controller) async {
     if (!await confirmCancelRequest(context)) return;
     final bool result = await controller.deleteAcceptedRequest({
+      'id': donateModel.id,
       'donor_email': donateModel.donorEmail,
       'email': donateModel.email,
       'is_delete': true,
@@ -74,7 +68,7 @@ class DonorLocationScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     return GetBuilder<DonorLocationController>(
       init: DonorLocationController(
-          payload: donateModel, mapController: mapController),
+          payload: donateModel),
       builder: (controller) {
         final bool confirmed = controller.isNextProcess.value;
         final bool arrived = controller.isReceived;
@@ -82,16 +76,11 @@ class DonorLocationScreen extends StatelessWidget {
             ? controller.tapCountReceived >= 1
             : controller.tapCount >= 1;
         return MapPage(
-          map: AppMap(
-            onMapCreated: (map) {
-              if (!controller.controllers.isCompleted) {
-                controller.controllers.complete(map);
-              }
-            },
-            myLocationEnabled: true,
-            polylines: controller.polylines,
-            circles: controller.circles,
-          ),
+          map: AppMap.way(controller,
+              donorIsMe: true,
+              donorName: donateModel.donorName,
+              donorImage: donateModel.donorImage,
+              onRetry: () => controller.loadMap(openSettings: true)),
           footer: confirmed
               ? AppButton('Continue',
                   onPressed: () => openPage(
@@ -118,7 +107,8 @@ class DonorLocationScreen extends StatelessWidget {
                 fromName: donateModel.donorName,
                 eta: formatEta(
                     controller.hours, controller.minutes, controller.seconds),
-                distanceInKm: controller.distanceInKm,
+                distanceInKm: controller.kmToGo,
+                isLoading: controller.isMapLoading,
               ),
             const SizedBox(height: 20),
             if (!confirmed) ...[
@@ -143,11 +133,13 @@ class DonorLocationScreen extends StatelessWidget {
             DetailRow('Blood group', donateModel.blood),
             DetailRow('Hospital', donateModel.hospitalName),
             DetailRow('Address', donateModel.location),
-            const SizedBox(height: 8),
-            TextButton(
-              onPressed: () => _cancel(context, controller),
-              child: const Text('Cancel request'),
-            ),
+            if (!confirmed) ...[
+              const SizedBox(height: 8),
+              TextButton(
+                onPressed: () => _cancel(context, controller),
+                child: const Text('Cancel request'),
+              ),
+            ],
           ],
         );
       },

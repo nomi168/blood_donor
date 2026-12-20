@@ -18,35 +18,14 @@ class NotificationModel {
       this.timeSpan});
 
   NotificationModel.fromJson(Map<String, dynamic> json) {
-    switch (json['notificationType']) {
-      case 'cart':
-        notificationType = NotificationType.cart;
-        break;
-      case 'order':
-        notificationType = NotificationType.order;
-        break;
-      case 'orderStatus':
-        notificationType = NotificationType.orderStatus;
-        break;
-      case 'setting':
-        notificationType = NotificationType.setting;
-        break;
-      case 'profile':
-        notificationType = NotificationType.profile;
-        break;
-      case 'news':
-        notificationType = NotificationType.news;
-        break;
-      case 'promotion':
-        notificationType = NotificationType.promotion;
-        break;
-      default:
-    }
-    title = json['title'];
-    content = json['content'];
+    notificationType =
+        NotificationType.values.asNameMap()[json['notificationType']] ??
+            NotificationType.order;
+    title = json['title'] ?? '';
+    content = json['content'] ?? '';
     orderId = json['orderId'];
-    read = json['read'];
-    timeSpan = DateTime.parse(json['timeSpan']);
+    read = json['read'] ?? false;
+    timeSpan = DateTime.tryParse('${json['timeSpan']}') ?? DateTime.now();
   }
 
   Map<String, dynamic> toJson() {

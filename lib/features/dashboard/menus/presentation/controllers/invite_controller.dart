@@ -1,3 +1,4 @@
+import 'package:blood_donor/common/ui/feedback.dart';
 import 'package:flutter_contacts/flutter_contacts.dart';
 import 'package:get/get.dart';
 import 'package:permission_handler/permission_handler.dart';
@@ -49,17 +50,15 @@ class InviteController extends GetxController {
   }
 
   Future<void> sendSMS(String phoneNumber) async {
-    final Uri smsUri = Uri(
-      scheme: 'sms',
-      path: phoneNumber,
-      queryParameters: <String, String>{
-        'body': 'Join me on this Eblood app!',
-      },
-    );
-    if (await canLaunch(smsUri.toString())) {
-      await launch(smsUri.toString());
-    } else {
-      throw 'Could not launch $smsUri';
+    // Not `queryParameters`: it writes the spaces in the message as +
+    final Uri smsUri = Uri.parse('sms:${phoneNumber.replaceAll(' ', '')}'
+        '?body=${Uri.encodeComponent('Join me on this Eblood app!')}');
+    try {
+      if (await launchUrl(smsUri)) return;
+    } catch (e) {
+      print('Error opening the messages app: $e');
     }
+    AppSnack.error('Your messages app could not be opened.');
   }
+
 }

@@ -1,3 +1,4 @@
+import 'package:blood_donor/core/utils/accept_request.dart';
 import 'dart:async';
 
 import 'package:blood_donor/common/ui/ui.dart';
@@ -7,19 +8,17 @@ import 'package:blood_donor/features/dashboard/widgets/map_page.dart';
 import 'package:blood_donor/features/dashboard/widgets/request_ticket.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
-import 'package:google_maps_flutter/google_maps_flutter.dart';
 import 'package:intl/intl.dart';
 
 /// Last look at a request from the feed before accepting it.
 class MapOnDonator extends StatelessWidget {
   final Map<String, dynamic> payload;
-  final Completer<GoogleMapController> mapController;
   const MapOnDonator(
-      {super.key, required this.payload, required this.mapController});
+      {super.key, required this.payload});
 
   Future<void> _accept(
       BuildContext context, MapDonateController controller) async {
-    if (controller.shortdistance > 20.0) {
+    if (controller.distanceInKm > 20.0) {
       AppSnack.info('You can only accept requests within 20 km of you.',
           title: 'Too far away');
       Get.offAll(() => Dashboard());
@@ -29,13 +28,14 @@ class MapOnDonator extends StatelessWidget {
     payload['accept_date'] = DateFormat('yyyy-MM-dd', 'en_US').format(now);
     payload['accept_time'] = DateFormat('hh:mm a', 'en_US').format(now);
 
-    if (!await controller.aceeptDonationRequest(payload)) {
-      AppSnack.info('Another donor has already accepted this request.',
-          title: 'Already accepted');
+    final AcceptResult result = await controller.aceeptDonationRequest(payload);
+    if (result == AcceptResult.failed) return;
+    if (result != AcceptResult.accepted) {
       Get.offAll(() => Dashboard());
+      showNotAccepted(result);
       return;
     }
-    controller.sendNotification(payload['email']);
+    controller.sendNotification(payload['email'] ?? '');
     if (!context.mounted) return;
     showDialog(
       context: context,
@@ -54,33 +54,21 @@ class MapOnDonator extends StatelessWidget {
   Widget build(BuildContext context) {
     final String note = payload['note'] ?? '';
     return GetBuilder<MapDonateController>(
-      init: MapDonateController(payload: payload, mapController: mapController),
+      init: MapDonateController(payload: payload),
       builder: (controller) => MapPage(
-        map: AppMap(
-          initialCameraPosition: controller.kGooglePlex,
-          polylines: controller.polylines,
-          circles: controller.circles,
-          onMapCreated: (map) {
-            if (!controller.controllers.isCompleted) {
-              controller.controllers.complete(map);
-            }
-          },
-        ),
-        actions: [
-          MapButton(Icons.route_outlined,
-              tooltip: 'Show the route',
-              onTap: () => controller.showPathOnMap(payload['location'])),
-          MapButton(Icons.my_location_rounded,
-              tooltip: 'My location', onTap: controller.goToCurrentLocation),
-        ],
+        map: AppMap.way(controller,
+            donorIsMe: true,
+            donorName: payload['donor_name'] ?? '',
+            donorImage: payload['donor_image'],
+            onRetry: () => controller.loadMap(openSettings: true)),
         footer: AppButton('Accept request',
             onPressed: () => _accept(context, controller)),
         children: [
           RequestTicket(
             name: payload['fullname'] ?? '',
             image: payload['image'],
-            caption: controller.shortdistance > 0
-                ? '${controller.shortdistance.toStringAsFixed(1)} km away'
+            caption: controller.distanceInKm > 0
+                ? '${controller.distanceInKm.toStringAsFixed(1)} km away'
                 : null,
             group: payload['blood'] ?? '',
             hospital: payload['hospitalname'] ?? '',

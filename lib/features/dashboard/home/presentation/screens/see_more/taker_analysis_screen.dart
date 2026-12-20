@@ -10,14 +10,12 @@ import 'package:blood_donor/features/dashboard/widgets/map_page.dart';
 import 'package:blood_donor/features/dashboard/widgets/request_ticket.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
-import 'package:google_maps_flutter/google_maps_flutter.dart';
 
 /// The taker's side of an accepted request.
 class TakerAnalysisScreen extends StatelessWidget {
   final DonateAcceptModel donateModel;
-  final Completer<GoogleMapController> mapController;
   const TakerAnalysisScreen(
-      {super.key, required this.donateModel, required this.mapController});
+      {super.key, required this.donateModel});
 
   Future<void> _confirm(
       BuildContext context, TakerAnaylsisController controller) async {
@@ -40,6 +38,7 @@ class TakerAnalysisScreen extends StatelessWidget {
       BuildContext context, TakerAnaylsisController controller) async {
     if (!await confirmCancelRequest(context)) return;
     final bool result = await controller.deleteAcceptedRequest({
+      'id': donateModel.id,
       'donor_email': donateModel.donorEmail,
       'email': donateModel.email,
       'is_delete': true,
@@ -55,33 +54,19 @@ class TakerAnalysisScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     return GetBuilder<TakerAnaylsisController>(
       init: TakerAnaylsisController(
-          payload: donateModel, mapController: mapController),
+          payload: donateModel),
       builder: (controller) => MapPage(
-        map: AppMap(
-          onMapCreated: (map) {
-            if (!controller.controllers.isCompleted) {
-              controller.controllers.complete(map);
-            }
-          },
-          myLocationEnabled: true,
-          polylines: controller.polylines,
-          circles: controller.circles,
-        ),
-        actions: [
-          MapButton(Icons.route_outlined,
-              tooltip: 'Show the route',
-              onTap: () => controller.showPath(controller.donorLocation)),
-          MapButton(Icons.my_location_rounded,
-              tooltip: 'My location', onTap: controller.goToCurrentLocation),
-        ],
+        map: AppMap.way(controller,
+            donorName: donateModel.donorName,
+            donorImage: donateModel.donorImage,
+            onRetry: controller.loadMap),
         footer: controller.isNextProcess
             ? AppButton(
                 'Continue',
                 onPressed: () => openPage(
                   context,
                   FeedbackDonorScreen(
-                      donateModel: donateModel,
-                      mapController: controller.mapController),
+                      donateModel: donateModel),
                 ),
               )
             : AppButton('Confirm Donation',
@@ -95,7 +80,8 @@ class TakerAnalysisScreen extends StatelessWidget {
             fromName: donateModel.donorName,
             eta: formatEta(
                 controller.hours, controller.minutes, controller.seconds),
-            distanceInKm: controller.distanceInKm,
+            distanceInKm: controller.kmToGo,
+            isLoading: controller.isMapLoading,
           ),
           const SizedBox(height: 20),
           AppButton(
@@ -105,7 +91,6 @@ class TakerAnalysisScreen extends StatelessWidget {
             onPressed: () => Get.to(
               () => TakerReachScreen(
                 acceptModel: donateModel,
-                mapController: controller.mapController,
                 donorLocation: controller.donorLocation,
               ),
             ),
@@ -115,11 +100,13 @@ class TakerAnalysisScreen extends StatelessWidget {
           DetailRow('Blood group', donateModel.donorBlood),
           DetailRow('Hospital', donateModel.hospitalName),
           DetailRow('When', formatWhen(donateModel.date, donateModel.time)),
-          const SizedBox(height: 8),
-          TextButton(
-            onPressed: () => _cancel(context, controller),
-            child: const Text('Cancel request'),
-          ),
+          if (!controller.isNextProcess) ...[
+            const SizedBox(height: 8),
+            TextButton(
+              onPressed: () => _cancel(context, controller),
+              child: const Text('Cancel request'),
+            ),
+          ],
         ],
       ),
     );

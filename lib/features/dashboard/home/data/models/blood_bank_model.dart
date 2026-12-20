@@ -51,14 +51,16 @@ class BloodBank {
       city: map['city'] ?? '',
       type: map['type'] ?? '',
       availability: map['availability'] ?? false,
-      createdAt: map['created_at'] is Timestamp
-        ? (map['created_at'] as Timestamp).toDate()
-        : (map['created_at'] is DateTime
-            ? map['created_at']
-            : DateTime.parse(map['created_at'].toString())),
-      bloodBankTimings: (map['blood_bank_timings'] as List)
-          .map((t) => BloodBankTiming.fromMap(t))
-          .toList(),
+      createdAt: switch (map['created_at']) {
+        final Timestamp stamp => stamp.toDate(),
+        final DateTime date => date,
+        final other =>
+          DateTime.tryParse('$other') ?? DateTime.fromMillisecondsSinceEpoch(0),
+      },
+      bloodBankTimings: [
+        for (final timing in map['blood_bank_timings'] as List? ?? const [])
+          BloodBankTiming.fromMap(Map<String, dynamic>.from(timing)),
+      ],
     );
   }
 }

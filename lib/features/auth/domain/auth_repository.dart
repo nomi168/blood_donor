@@ -25,9 +25,9 @@ class AuthRepository {
     }
   }
 
-  Future<void> usereligible(String id) async {
+  Future<void> usereligible(String id, {bool flag = false}) async {
     try {
-      return await _authDataSource.usereligible(id);
+      return await _authDataSource.usereligible(id, flag: flag);
     } catch (e) {
       rethrow;
     }

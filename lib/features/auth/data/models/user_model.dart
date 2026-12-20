@@ -53,7 +53,9 @@ class UserModel {
         availabledonate: json['availabledonate'] ?? false,
         bloodgroup: json['bloodgroup'] ?? '',
         bloodcount: json['blood_count'] ?? 0,
-        createdat: json['created_at']);
+        createdat: json['created_at'] is Timestamp
+            ? json['created_at']
+            : Timestamp(0, 0));
   }
 
   Map<String, dynamic> toJson() {

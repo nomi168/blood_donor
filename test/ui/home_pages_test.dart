@@ -27,11 +27,12 @@ import 'package:blood_donor/features/dashboard/home/presentation/screens/see_mor
 import 'package:blood_donor/features/dashboard/home/presentation/screens/see_more/feedback_screen.dart';
 import 'package:blood_donor/features/dashboard/home/presentation/screens/see_more/taker_analysis_screen.dart';
 import 'package:blood_donor/features/dashboard/home/presentation/screens/see_more/taker_reach.dart';
+import 'package:blood_donor/features/dashboard/home/presentation/screens/blood_banks_update/blood_bank_route_screen.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:get/get.dart';
-import 'package:google_maps_flutter/google_maps_flutter.dart';
 
+import 'fake_maps.dart';
 import 'fakes.dart';
 import 'harness.dart';
 
@@ -66,9 +67,9 @@ class _Emergency extends EmergencyTakerController {
 }
 
 class _Donor extends DonorLocationController {
-  _Donor(bool confirmed)
-      : super(payload: fakeAccept(), mapController: Completer()) {
+  _Donor(bool confirmed) : super(payload: fakeAccept()) {
     isNextProcess.value = confirmed;
+    putOnFakeRoad(this);
     minutes = 24;
     distanceInKm = 8.4;
   }
@@ -80,25 +81,43 @@ class _Travel extends CurrentLocationController {
   _Travel() : super(model: fakeAccept());
   @override
   void onInit() {
-    minutes.value = 24;
-    distanceInKm.value = 8.4;
+    putOnFakeRoad(this, from: 4);
+    minutes = 24;
+    distanceInKm = 8.4;
   }
 }
 
 class _Analysis extends TakerAnaylsisController {
-  _Analysis() : super(payload: fakeAccept(), mapController: Completer());
-  @override
-  Future<void> onInit() async {}
-}
-
-class _Reach extends TakerReachController {
-  _Reach()
-      : super(
-            payload: fakeAccept(),
-            mapController: Completer(),
-            donorLocation: '');
+  _Analysis() : super(payload: fakeAccept());
   @override
   Future<void> onInit() async {
+    hospital = fakeHospital;
+    donor = fakeRoad.first;
+    route = [fakeRoad.first, fakeHospital];
+    distanceInKm = 8.2;
+  }
+}
+
+class _BankRoute extends BloodBankRouteController {
+  _BankRoute() : super(bank: _bankOnMap);
+  @override
+  void onInit() {
+    putOnFakeRoad(this);
+    minutes = 18;
+  }
+}
+
+final BloodBank _bankOnMap = BloodBank.fromMap({
+  'name': 'Sundas Foundation Blood Bank',
+  'address': longAddress,
+  'contact_no': '04235881234',
+});
+
+class _Reach extends TakerReachController {
+  _Reach() : super(payload: fakeAccept(), donorLocation: '');
+  @override
+  Future<void> onInit() async {
+    putOnFakeRoad(this, from: 2);
     hours = 1;
     minutes = 5;
     distanceInKm = 31;
@@ -106,22 +125,26 @@ class _Reach extends TakerReachController {
 }
 
 class _Feedback extends DonorFeedbackController {
-  _Feedback() : super(payload: fakeAccept(), mapController: Completer());
+  _Feedback() : super(payload: fakeAccept());
   @override
-  void onInit() => selectedRating = 4;
+  void onInit() {
+    hospital = fakeHospital;
+    selectedRating = 4;
+  }
 }
 
 class _Donate extends DonateBloodController {
-  _Donate(FeedTakerModel taker)
-      : super(payload: taker, mapController: Completer());
+  _Donate(FeedTakerModel taker) : super(payload: taker);
   @override
-  void onInit() => distance = 6.2;
+  void onInit() {
+    putOnFakeRoad(this);
+    distanceInKm = 6.2;
+  }
 }
 
 void main() {
   setUpAll(prepareApp);
   tearDown(Get.reset);
-  final Completer<GoogleMapController> map = Completer();
 
   for (final (String s, Size size) in [
     ('', const Size(390, 844)),
@@ -206,8 +229,7 @@ void main() {
         signIn('donor');
         final taker = fakeTaker('Sana Tariq', 'AB+', 'critical');
         Get.put<DonateBloodController>(_Donate(taker));
-        await showPage(
-            t, 'donate$s', DonateBoodScreen(payload: taker, mapController: map),
+        await showPage(t, 'donate$s', DonateBoodScreen(payload: taker),
             size: size);
         await showPage(
           t,
@@ -222,13 +244,15 @@ void main() {
         );
       });
       testWidgets('donor journey', (t) async {
+        signIn('donor');
+        Get.put<BloodBankRouteController>(_BankRoute());
+        await showPage(
+            t, 'bank_route$s', BloodBankRouteScreen(bank: _bankOnMap),
+            size: size);
         for (final bool confirmed in [false, true]) {
           Get.put<DonorLocationController>(_Donor(confirmed));
-          await showPage(
-              t,
-              'journey_donor_$confirmed$s',
-              DonorLocationScreen(
-                  donateModel: fakeAccept(), mapController: map),
+          await showPage(t, 'journey_donor_$confirmed$s',
+              DonorLocationScreen(donateModel: fakeAccept()),
               size: size);
         }
         Get.put<CurrentLocationController>(_Travel());
@@ -242,20 +266,15 @@ void main() {
       testWidgets('taker journey', (t) async {
         Get.put<TakerAnaylsisController>(_Analysis());
         await showPage(t, 'journey_taker$s',
-            TakerAnalysisScreen(donateModel: fakeAccept(), mapController: map),
+            TakerAnalysisScreen(donateModel: fakeAccept()),
             size: size);
         Get.put<TakerReachController>(_Reach());
-        await showPage(
-            t,
-            'reach$s',
-            TakerReachScreen(
-                acceptModel: fakeAccept(),
-                mapController: map,
-                donorLocation: ''),
+        await showPage(t, 'reach$s',
+            TakerReachScreen(acceptModel: fakeAccept(), donorLocation: ''),
             size: size);
         Get.put<DonorFeedbackController>(_Feedback());
-        await showPage(t, 'feedback$s',
-            FeedbackDonorScreen(donateModel: fakeAccept(), mapController: map),
+        await showPage(
+            t, 'feedback$s', FeedbackDonorScreen(donateModel: fakeAccept()),
             size: size);
         await showPage(
             t, 'journey_end_taker$s', const CompleteTakerJourneyScreen(),

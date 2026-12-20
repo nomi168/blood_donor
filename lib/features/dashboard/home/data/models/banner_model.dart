@@ -9,7 +9,7 @@ class BannerModel {
 
   factory BannerModel.fromJson(Map<String, dynamic> json) {
     return BannerModel(
-      id: json['id'] ?? '',
+      id: int.tryParse('${json['id']}') ?? 0,
       path: json['path'] ?? '',
     );
   }

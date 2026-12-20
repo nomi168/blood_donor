@@ -50,7 +50,8 @@ class SignUpScreen extends StatelessWidget {
           'Your password needs at least one number and one special character.');
     }
 
-    final bool available = await c.checkEmail(c.email.text.trim());
+    final bool? available = await c.checkEmail(c.email.text.trim());
+    if (available == null) return;
     if (!available) {
       c.email.clear();
       return AppSnack.error(

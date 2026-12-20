@@ -102,7 +102,8 @@ class _QuestionsScreenState extends State<QuestionsScreen> {
 
     Get.offAll(() => Dashboard());
     final SharedPreferences prefs = await SharedPreferences.getInstance();
-    final String id = prefs.getString('user_uid')!;
+    final String? id = prefs.getString('user_uid');
+    if (id == null) return;
     c.usereligible(id, flag: type == 'donor');
     c.userAddLocation(
         id,

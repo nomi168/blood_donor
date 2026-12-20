@@ -60,10 +60,10 @@ class BloodRequestController extends GetxController {
     }
   }
 
-  Future<bool> deleteBloodRequest(bool isActive) async {
+  Future<bool> deleteBloodRequest(String? takerId) async {
     try {
       showLoader('deleting request...');
-      return await _feedRepository.deleteBloodRequest(isActive);
+      return await _feedRepository.deleteBloodRequest(takerId);
     } catch (e) {
       Helper.handleError(e, 'Error while deleting blood request data!');
       return false;

@@ -1,7 +1,6 @@
 import 'dart:convert';
 
 import 'package:blood_donor/core/utils/console_logs.dart';
-import 'package:blood_donor/features/auth/presentation/controllers/user_controller.dart';
 import 'package:blood_donor/features/dashboard/notifications/data/model/notificationModel.dart';
 import 'package:blood_donor/features/dashboard/notifications/presentation/constroller/notification_controller.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -17,14 +16,15 @@ class NotificationStorage {
   }
 
   static String get notificationKey =>
-      "NOTIFICATIONS_KEY_${UserController.to.userModel!.email}";
+      // Not from UserController: it doesn't exist while the app is closed
+      "NOTIFICATIONS_KEY_${preferences.getString('user_email') ?? ''}";
   static removeNotification(int index) async {
     List<NotificationModel> notifications = await loadNotifications();
     if (index >= 0 && index < notifications.length) {
       notifications.removeAt(index);
       List<String> stringItems = [];
       for (var element in notifications) {
-        stringItems.insert(0, jsonEncode(element.toJson()));
+        stringItems.add(jsonEncode(element.toJson()));
       }
       await preferences.setStringList(notificationKey, stringItems);
     }
@@ -45,13 +45,14 @@ class NotificationStorage {
       }
     }
     notificationsData = notifications;
-    notifications.sort(((a, b) => a.timeSpan!.isBefore(b.timeSpan!) ? 1 : 0));
+    notifications.sort((a, b) => b.timeSpan!.compareTo(a.timeSpan!));
 
     return notifications;
   }
 
   static markAsRead(int index) async {
     List<NotificationModel> notifications = await loadNotifications();
+    if (index < 0 || index >= notifications.length) return;
     notifications[index].read = true;
 
     List<String> stringItems = [];

@@ -1,67 +1,24 @@
 import 'dart:math' as math;
 
 import 'package:blood_donor/common/ui/ui.dart';
-import 'package:blood_donor/core/temp_data/custom_map_design.dart';
 import 'package:flutter/material.dart';
-import 'package:google_maps_flutter/google_maps_flutter.dart';
 
-/// Google map in the app's white and blush colours.
-class AppMap extends StatelessWidget {
-  final MapCreatedCallback onMapCreated;
-  final CameraPosition initialCameraPosition;
-  final Set<Polyline> polylines;
-  final Set<Circle> circles;
-  final Set<Marker> markers;
-  final bool myLocationEnabled;
-  final EdgeInsets padding;
-  final ArgumentCallback<LatLng>? onTap;
-  const AppMap(
-      {super.key,
-      required this.onMapCreated,
-      this.initialCameraPosition = const CameraPosition(
-          target: LatLng(31.5820, 74.3294), zoom: 13), // Lahore
-      this.polylines = const {},
-      this.circles = const {},
-      this.markers = const {},
-      this.myLocationEnabled = false,
-      this.padding = EdgeInsets.zero,
-      this.onTap});
-
-  @override
-  Widget build(BuildContext context) {
-    return ColoredBox(
-      color: AppColors.blush,
-      child: GoogleMap(
-        style: bloodMapStyle,
-        onMapCreated: onMapCreated,
-        initialCameraPosition: initialCameraPosition,
-        polylines: Set.of(polylines),
-        circles: Set.of(circles),
-        markers: Set.of(markers),
-        myLocationEnabled: myLocationEnabled,
-        myLocationButtonEnabled: false,
-        zoomControlsEnabled: false,
-        mapToolbarEnabled: false,
-        padding: padding,
-        onTap: onTap,
-      ),
-    );
-  }
-}
+export 'package:blood_donor/features/dashboard/widgets/app_map.dart';
 
 /// Map behind, details in a panel over its lower edge.
 class MapPage extends StatelessWidget {
   final Widget map;
-  final List<Widget> actions;
   final List<Widget> children;
   final Widget? footer;
+
+  /// How far the panel lies over the map.
+  static const double overlap = 30;
 
   /// How much of the screen the map keeps.
   final double mapShare;
   const MapPage(
       {super.key,
       required this.map,
-      this.actions = const [],
       required this.children,
       this.footer,
       this.mapShare = .42});
@@ -73,7 +30,7 @@ class MapPage extends StatelessWidget {
         final double mapHeight = box.maxHeight * mapShare;
         return Stack(children: [
           Positioned(
-              top: 0, left: 0, right: 0, height: mapHeight + 30, child: map),
+              top: 0, left: 0, right: 0, height: mapHeight + overlap, child: map),
           Positioned(
             top: mapHeight,
             left: 0,
@@ -105,20 +62,12 @@ class MapPage extends StatelessWidget {
           ),
           Positioned(
             top: 0,
-            left: 0,
-            right: 0,
+            left: 20,
             child: SafeArea(
               child: Padding(
-                padding: const EdgeInsets.fromLTRB(20, 12, 20, 0),
-                child: Row(children: [
-                  MapButton(Icons.arrow_back_rounded,
-                      tooltip: 'Back', onTap: () => Navigator.maybePop(context)),
-                  const Spacer(),
-                  for (final Widget action in actions)
-                    Padding(
-                        padding: const EdgeInsets.only(left: 10),
-                        child: action),
-                ]),
+                padding: const EdgeInsets.only(top: 12),
+                child: MapButton(Icons.arrow_back_rounded,
+                    tooltip: 'Back', onTap: () => Navigator.maybePop(context)),
               ),
             ),
           ),
@@ -147,6 +96,7 @@ class MapButton extends StatelessWidget {
             color: AppColors.white,
             borderRadius: dropRadius(24),
             border: Border.all(color: AppColors.blushStrong, width: 1.5),
+            boxShadow: AppShadow.card,
           ),
           child: Icon(icon, size: 22, color: AppColors.red),
         ),
@@ -168,6 +118,7 @@ class RouteVessel extends StatefulWidget {
   final String? fromName;
   final String eta;
   final double distanceInKm;
+  final bool isLoading;
   const RouteVessel(
       {super.key,
       required this.fromLabel,
@@ -175,7 +126,8 @@ class RouteVessel extends StatefulWidget {
       this.fromImage,
       this.fromName,
       required this.eta,
-      required this.distanceInKm});
+      required this.distanceInKm,
+      this.isLoading = false});
 
   @override
   State<RouteVessel> createState() => _RouteVesselState();
@@ -188,7 +140,10 @@ class _RouteVesselState extends State<RouteVessel>
 
   @override
   Widget build(BuildContext context) {
-    final bool ready = widget.eta.isNotEmpty || widget.distanceInKm > 0;
+    final double km = widget.distanceInKm;
+    final bool hasTime = widget.eta.isNotEmpty;
+    final bool ready = hasTime || km > 0;
+    final String left = '${km.toStringAsFixed(1)} km to go';
     Widget end(Widget icon, String label) => SizedBox(
           width: 76,
           child: Column(children: [
@@ -203,16 +158,20 @@ class _RouteVesselState extends State<RouteVessel>
         );
     return Column(children: [
       Text(
-        ready
-            ? (widget.eta.isEmpty ? 'Almost there' : widget.eta)
-            : 'Working out the route',
+        hasTime
+            ? widget.eta
+            : ready
+                ? (km < .3 ? 'Almost there' : left)
+                : widget.isLoading
+                    ? 'Working out the route'
+                    : 'No route yet',
         textAlign: TextAlign.center,
         style: ready ? AppText.display : AppText.title,
       ),
-      if (ready)
+      if (hasTime)
         Padding(
           padding: const EdgeInsets.only(top: 3),
-          child: Text('${widget.distanceInKm.toStringAsFixed(1)} km to go',
+          child: Text(left,
               style: AppText.caption.copyWith(fontSize: 14)),
         ),
       const SizedBox(height: 16),

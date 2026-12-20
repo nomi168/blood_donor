@@ -10,11 +10,20 @@ class TermConditionController extends GetxController {
   AdminTermsconditionModel? adminTermsconditionModel;
 
   TermsConditionModel? termsConditionModel;
+  bool isLoading = false;
+
   @override
   void onInit() {
-    getTermsAndConditions();
-    getAdminTermsCondition();
+    load();
     super.onInit();
+  }
+
+  Future<void> load() async {
+    isLoading = true;
+    update();
+    await Future.wait([getTermsAndConditions(), getAdminTermsCondition()]);
+    isLoading = false;
+    update();
   }
 
   Future<void> getTermsAndConditions() async {
@@ -25,7 +34,6 @@ class TermConditionController extends GetxController {
 
   Future<void> getAdminTermsCondition() async {
     adminTermsconditionModel = await getAdminTermsConditionData();
-
     update();
   }
 

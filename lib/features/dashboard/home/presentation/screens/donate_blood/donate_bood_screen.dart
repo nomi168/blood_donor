@@ -1,9 +1,9 @@
+import 'package:blood_donor/core/utils/accept_request.dart';
 import 'dart:async';
 
 import 'package:blood_donor/common/ui/ui.dart';
 import 'package:blood_donor/features/auth/data/models/user_model.dart';
 import 'package:blood_donor/features/auth/presentation/controllers/user_controller.dart';
-import 'package:blood_donor/features/dashboard/home/data/models/donor_accept_model.dart';
 import 'package:blood_donor/features/dashboard/home/data/models/taker_model.dart';
 import 'package:blood_donor/features/dashboard/home/presentation/controllers/donate_controller.dart';
 import 'package:blood_donor/features/dashboard/home/presentation/screens/dashboard.dart';
@@ -11,18 +11,16 @@ import 'package:blood_donor/features/dashboard/widgets/map_page.dart';
 import 'package:blood_donor/features/dashboard/widgets/request_ticket.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
-import 'package:google_maps_flutter/google_maps_flutter.dart';
 import 'package:intl/intl.dart';
 
 class DonateBoodScreen extends StatelessWidget {
   final FeedTakerModel payload;
-  final Completer<GoogleMapController> mapController;
   const DonateBoodScreen(
-      {super.key, required this.payload, required this.mapController});
+      {super.key, required this.payload});
 
   Future<void> _accept(
       BuildContext context, DonateBloodController controller) async {
-    if (controller.distance > 20.0) {
+    if (controller.distanceInKm > 20.0) {
       AppSnack.info('You can only accept requests within 20 km of you.',
           title: 'Too far away');
       Get.offAll(() => Dashboard());
@@ -30,7 +28,7 @@ class DonateBoodScreen extends StatelessWidget {
     }
     final UserModel user = UserController.to.userModel!;
     final DateTime now = DateTime.now();
-    final bool accepted = await controller.aceeptDonationRequest({
+    final AcceptResult result = await controller.aceeptDonationRequest({
       'id': '',
       'takerid': payload.takerId,
       'fullname': payload.name,
@@ -58,16 +56,13 @@ class DonateBoodScreen extends StatelessWidget {
       'taker_received_status': false,
       'is_delete': false
     });
-    if (!accepted) {
-      AppSnack.info('Another donor has already accepted this request.',
-          title: 'Already accepted');
+    if (result == AcceptResult.failed) return;
+    if (result != AcceptResult.accepted) {
       Get.offAll(() => Dashboard());
+      showNotAccepted(result);
       return;
     }
-    final DonateAcceptModel? model =
-        await controller.getSingleDonorAcceptance(payload.email!, user.email);
-    if (model == null) return;
-    controller.sendNotification(payload.email!);
+    controller.sendNotification(payload.email ?? '');
     if (context.mounted) _showAccepted(context);
   }
 
@@ -88,35 +83,24 @@ class DonateBoodScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final String note = payload.note ?? '';
+    final UserModel user = UserController.to.userModel!;
     return GetBuilder<DonateBloodController>(
       init:
-          DonateBloodController(payload: payload, mapController: mapController),
+          DonateBloodController(payload: payload),
       builder: (controller) => MapPage(
-        map: AppMap(
-          initialCameraPosition: controller.kGooglePlex,
-          polylines: controller.polylines,
-          circles: controller.circles,
-          onMapCreated: (map) {
-            if (!controller.controllers.isCompleted) {
-              controller.controllers.complete(map);
-            }
-          },
-        ),
-        actions: [
-          MapButton(Icons.route_outlined,
-              tooltip: 'Show the route',
-              onTap: () => controller.showPathOnMap(payload.location!)),
-          MapButton(Icons.my_location_rounded,
-              tooltip: 'My location', onTap: controller.goToCurrentLocation),
-        ],
+        map: AppMap.way(controller,
+            donorIsMe: true,
+            donorName: '${user.firstname} ${user.lastname}',
+            donorImage: user.image,
+            onRetry: () => controller.loadMap(openSettings: true)),
         footer: AppButton('Accept request',
             onPressed: () => _accept(context, controller)),
         children: [
           RequestTicket(
             name: payload.name ?? '',
             image: payload.image,
-            caption: controller.distance > 0
-                ? '${controller.distance.toStringAsFixed(1)} km away'
+            caption: controller.distanceInKm > 0
+                ? '${controller.distanceInKm.toStringAsFixed(1)} km away'
                 : null,
             group: payload.blood ?? '',
             hospital: payload.hospitalName ?? '',

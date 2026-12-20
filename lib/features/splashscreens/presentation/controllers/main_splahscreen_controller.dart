@@ -1,5 +1,6 @@
 import 'package:blood_donor/common/ui/ui.dart';
 import 'package:blood_donor/core/utils/api_response.dart';
+import 'package:blood_donor/core/utils/app_version.dart';
 import 'package:blood_donor/features/dashboard/home/presentation/screens/dashboard.dart';
 import 'package:blood_donor/features/splashscreens/domain/splashscreen_repository.dart';
 import 'package:blood_donor/main.dart';
@@ -28,10 +29,13 @@ class MainSplahscreenController extends GetxController {
     update();
     await getNewAppVersion();
 
-    if (appVersion == newAppVersion) {
-      navigateAfterDelay();
+    final BuildContext? context = navigatorKey.currentContext;
+    if (isUpdateNeeded(appVersion, newAppVersion) &&
+        context != null &&
+        context.mounted) {
+      showUpdateDialog(context);
     } else {
-      showUpdateDialog(navigatorKey.currentContext!);
+      navigateAfterDelay();
     }
   }
 
@@ -76,8 +80,7 @@ class MainSplahscreenController extends GetxController {
 
   void navigateAfterDelay() {
     Future.delayed(const Duration(seconds: 3), () {
-      Navigator.pushReplacement(
-        navigatorKey.currentContext!,
+      navigatorKey.currentState?.pushReplacement(
         PageRouteBuilder(
           pageBuilder: (context, animation, secondaryAnimation) {
             return const Dashboard();

@@ -47,10 +47,11 @@ class RemoteAccountDatasource {
       if (querySnapshot.docs.isNotEmpty) {
         DocumentSnapshot userDoc = querySnapshot.docs.first;
 
-        Timestamp createdAt = userDoc['createdAt'];
-        DateTime createdAtDateTime = createdAt.toDate();
+        final createdAt =
+            (userDoc.data() as Map<String, dynamic>)['createdAt'];
+        if (createdAt is! Timestamp) return null;
 
-        return createdAtDateTime.add(donationCooldown);
+        return createdAt.toDate().add(donationCooldown);
       } else {
         return null;
       }

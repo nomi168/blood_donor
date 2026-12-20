@@ -1,29 +1,26 @@
-import 'dart:async';
-
 import 'package:blood_donor/common/ui/ui.dart';
 import 'package:blood_donor/features/auth/data/models/user_model.dart';
 import 'package:blood_donor/features/dashboard/post_blood/data/models/user_location_model.dart';
 import 'package:blood_donor/features/dashboard/post_blood/presentation/controllers/map_request_controller.dart';
+import 'package:blood_donor/features/dashboard/post_blood/presentation/controllers/donor_spots.dart';
 import 'package:blood_donor/features/dashboard/widgets/map_page.dart';
 import 'package:blood_donor/features/dashboard/widgets/request_ticket.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
-import 'package:google_maps_flutter/google_maps_flutter.dart';
 
 /// Shows which donors are close before the request goes out.
 class MapRequestScreen extends StatelessWidget {
   final Map<String, dynamic> payload;
-  final Completer<GoogleMapController> controller;
   final List<UserModel> userList;
   final List<UserLocationModel> userLocationList;
   final List<Map<String, dynamic>> imageList;
+  final List<DonorAddress> otherDonors;
   const MapRequestScreen(
       {super.key,
       required this.payload,
-      required this.controller,
       required this.userList,
       required this.userLocationList,
-      
+      this.otherDonors = const [],
       required this.imageList});
 
   @override
@@ -31,22 +28,20 @@ class MapRequestScreen extends StatelessWidget {
     return GetBuilder<MapRequestController>(
       init: MapRequestController(
           payload: payload,
-          controller: controller,
           userList: userList,
           locationList: userLocationList,
-          imageList: imageList),
+          imageList: imageList,
+          otherDonors: otherDonors),
       builder: (request) {
         final int found = request.nearbyDonors.length;
         return MapPage(
           mapShare: .46,
           map: AppMap(
-            markers: request.markers,
-            myLocationEnabled: true,
-            onMapCreated: (map) {
-              if (!request.controller1.isCompleted) {
-                request.controller1.complete(map);
-              }
-            },
+            hospital: request.hospital,
+            donors: request.donorPlaces,
+            radiusInKm: request.radiusInKm.toDouble(),
+            problem: request.mapProblem,
+            onRetry: request.donorOnMap,
           ),
           footer: AppButton(
             request.isSearching
@@ -103,8 +98,8 @@ class MapRequestScreen extends StatelessWidget {
                     const SizedBox(height: 4),
                     Text(
                         found == 0 && !request.isSearching
-                            ? 'Nobody with ${payload['blood']} within 5 km. You can search further.'
-                            : 'With blood group ${payload['blood']}, within 5 km of the hospital.',
+                            ? 'Nobody with ${payload['blood']} within ${request.radiusInKm} km. You can search further.'
+                            : 'With blood group ${payload['blood']}, within ${request.radiusInKm} km of the hospital.',
                         style: AppText.caption),
                   ],
                 ),

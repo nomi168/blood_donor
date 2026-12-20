@@ -6,27 +6,24 @@ import 'package:blood_donor/features/dashboard/home/presentation/controllers/don
 import 'package:blood_donor/features/dashboard/home/presentation/screens/see_more/complete_taker_journey_screen.dart';
 import 'package:blood_donor/features/dashboard/widgets/map_page.dart';
 import 'package:blood_donor/features/dashboard/widgets/request_ticket.dart';
+import 'package:cloud_firestore/cloud_firestore.dart' show FieldValue;
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
-import 'package:google_maps_flutter/google_maps_flutter.dart';
 
 class FeedbackDonorScreen extends StatelessWidget {
   final DonateAcceptModel donateModel;
-  final Completer<GoogleMapController> mapController;
   const FeedbackDonorScreen(
-      {super.key, required this.donateModel, required this.mapController});
+      {super.key, required this.donateModel});
 
   Future<void> _submit(
       BuildContext context, DonorFeedbackController controller) async {
-    // Averaged with the donor's earlier rating
-    final double earlier = controller.takerRating ?? 0;
-    final double rating = controller.selectedRating == -1
-        ? earlier
-        : (controller.selectedRating + earlier) / 2;
-
+    if (controller.selectedRating < 1) {
+      return AppSnack.info('Tap the drops to rate ${donateModel.donorName}.');
+    }
     final bool saved = await controller.updateAcceptDonationData({
       'donor_email': donateModel.donorEmail,
-      'rating': rating.toString(),
+      'rating': '${controller.selectedRating}.0',
+      'created_at': FieldValue.serverTimestamp(),
       'review': controller.review.text.trim(),
     });
     if (!saved) return;
@@ -40,26 +37,10 @@ class FeedbackDonorScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     return GetBuilder<DonorFeedbackController>(
       init: DonorFeedbackController(
-          payload: donateModel, mapController: mapController),
+          payload: donateModel),
       builder: (controller) => MapPage(
         mapShare: .28,
-        map: AppMap(
-          initialCameraPosition: controller.kGooglePlex,
-          polylines: controller.polylines,
-          circles: controller.circles,
-          onMapCreated: (map) {
-            if (!controller.controllers.isCompleted) {
-              controller.controllers.complete(map);
-            }
-          },
-        ),
-        actions: [
-          MapButton(Icons.route_outlined,
-              tooltip: 'Show the route',
-              onTap: () => controller.showPathOnMap(donateModel.location)),
-          MapButton(Icons.my_location_rounded,
-              tooltip: 'My location', onTap: controller.goToCurrentLocation),
-        ],
+        map: AppMap(hospital: controller.hospital),
         footer: AppButton('Send review',
             onPressed: () => _submit(context, controller)),
         children: [
@@ -91,15 +72,6 @@ class FeedbackDonorScreen extends StatelessWidget {
           DetailRow('Blood group', donateModel.donorBlood),
           DetailRow('Phone', donateModel.donorNumber),
           DetailRow('When', formatWhen(donateModel.date, donateModel.time)),
-          DetailRow('Distance',
-              '${controller.distanceInKm.toStringAsFixed(2)} km'),
-          if (formatEta(
-                  controller.hours, controller.minutes, controller.seconds)
-              .isNotEmpty)
-            DetailRow(
-                'Travel time',
-                formatEta(controller.hours, controller.minutes,
-                    controller.seconds)),
         ],
       ),
     );

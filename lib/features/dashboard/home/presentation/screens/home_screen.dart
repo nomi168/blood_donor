@@ -48,22 +48,27 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
         state == AppLifecycleState.detached) {
       UserController.to.updateAppStatus(false);
     } else if (state == AppLifecycleState.resumed) {
-      await NotificationsProvider.to.loadNotifications();
       UserController.to.updateAppStatus(true);
+      await NotificationsProvider.to.loadNotifications();
     }
   }
 
   /// Runs [action] only for users with a verified CNIC.
   Future<void> _verified(HomeController home, VoidCallback action) async {
-    final bool verified = await home.checkUserCnicVerification();
+    final bool? verified = await home.checkUserCnicVerification();
     if (!mounted) return;
+    if (verified == null) {
+      return AppSnack.error(
+          'Your CNIC could not be checked. Check your internet and try again.');
+    }
     verified ? action() : showCnicRequired(context);
   }
 
   void _requestBlood(HomeController home, UserModel user) {
     _verified(home, () async {
-      final bool free = await home.checkTakerBloodRequest({'email': user.email});
-      if (!mounted) return;
+      final bool? free =
+          await home.checkTakerBloodRequest({'email': user.email});
+      if (!mounted || free == null) return;
       if (!free) {
         return AppSnack.info(
             'You already have an open blood request. Finish it before posting another one.');
@@ -81,8 +86,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
       return AppSnack.info(
           'You donated recently. Wait 90 days after a donation before giving blood again.');
     }
-    openPage(context,
-        DonateBoodScreen(payload: taker, mapController: home.controllers));
+    openPage(context, DonateBoodScreen(payload: taker));
   }
 
   @override
@@ -141,8 +145,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                 compact: true,
                 onPressed: () => openPage(
                   context,
-                  TakerAnalysisScreen(
-                      donateModel: accepted, mapController: home.controllers),
+                  TakerAnalysisScreen(donateModel: accepted),
                 ),
               ),
             ],
@@ -212,8 +215,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                   home,
                   () => openPage(
                     context,
-                    DonorLocationScreen(
-                        donateModel: journey, mapController: home.controllers),
+                    DonorLocationScreen(donateModel: journey),
                   ),
                 ),
               ),
@@ -244,8 +246,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
               'New requests show up here as soon as someone close to you needs blood.',
         )
       else
-        for (final (int index, FeedTakerModel taker)
-            in home.takerList.indexed)
+        for (final (int index, FeedTakerModel taker) in home.takerList.indexed)
           Padding(
             padding: const EdgeInsets.only(bottom: 14),
             child: Reveal(
@@ -397,8 +398,10 @@ class _RequestPanel extends StatelessWidget {
           const SizedBox(height: 8),
           row(bloodGroups.sublist(4)),
           const SizedBox(height: 18),
-          AppButton(selected.isEmpty ? 'Request blood' : 'Request $selected blood',
-              style: AppButtonStyle.onRed, onPressed: onRequest),
+          AppButton(
+              selected.isEmpty ? 'Request blood' : 'Request $selected blood',
+              style: AppButtonStyle.onRed,
+              onPressed: onRequest),
         ],
       ),
     );
@@ -435,7 +438,8 @@ class _DonorPanel extends StatelessWidget {
                       : 'People near you may be waiting for exactly your group.',
                   style: AppText.caption.copyWith(fontSize: 14)),
               const SizedBox(height: 16),
-              AppButton('See who needs blood', compact: true, onPressed: onFeed),
+              AppButton('See who needs blood',
+                  compact: true, onPressed: onFeed),
             ],
           ),
         ),

@@ -1,3 +1,4 @@
+import 'package:blood_donor/core/utils/push.dart';
 import 'dart:async';
 import 'dart:convert';
 
@@ -5,10 +6,8 @@ import 'package:blood_donor/common/ui/ui.dart';
 import 'package:blood_donor/core/constants.dart';
 import 'package:blood_donor/core/utils/api_response.dart';
 import 'package:blood_donor/core/utils/console_logs.dart';
-import 'package:blood_donor/features/auth/presentation/controllers/login_controller.dart';
 import 'package:blood_donor/features/auth/presentation/controllers/user_controller.dart';
 import 'package:blood_donor/features/dashboard/widgets/cnic_gate.dart';
-import 'package:blood_donor/features/dashboard/feeds/presentation/screens/notification.dart';
 import 'package:blood_donor/features/dashboard/home/data/models/active_user_model.dart';
 import 'package:blood_donor/features/dashboard/home/data/models/banner_model.dart';
 import 'package:blood_donor/features/dashboard/home/data/models/donor_accept_model.dart';
@@ -22,15 +21,11 @@ import 'package:geocoding/geocoding.dart';
 import 'package:geolocator/geolocator.dart';
 import 'package:get/get.dart';
 import 'package:google_maps_flutter/google_maps_flutter.dart';
-import 'package:intl/intl.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:http/http.dart' as http;
 
 class HomeController extends GetxController {
   final HomeRepository _homeRepository = HomeRepository();
-  final Completer<GoogleMapController> controllers =
-      Completer<GoogleMapController>();
-  NotificationServices notificationServices = NotificationServices();
   ScrollController scrollController = ScrollController();
 
   Set<Circle> circles = {};
@@ -64,22 +59,22 @@ class HomeController extends GetxController {
     super.onInit();
 
     getBannersList();
+    // First of all: without it nobody can reach this phone, and what follows can
+    // wait for the GPS
+    Push.keepToken();
     await checkCNICVerification();
 
-    final updatedUser = UserController.to.userModel == null
-        ? LoginController.to.userModel
-        : UserController.to.userModel;
+    final updatedUser = UserController.to.userModel;
 
     if (updatedUser != null) {
       if (updatedUser.type == 'donor') {
-        await getInitDonorData();
+        await getInitDonorData(updatedUser.email);
       } else {
         await getInitTakerData();
       }
 
       await deleteExpiredRequests();
       // await expiredAcceptedRequests();
-      await getNotificationToken();
       await getTodayActiveUsersList();
     }
   }
@@ -92,10 +87,14 @@ class HomeController extends GetxController {
   }
 
   Future<void> refreshData() async {
+    final user = UserController.to.userModel;
+    if (user == null) return;
+
     isRefreshHome = true;
     update();
-    if (UserController.to.userModel!.type == 'donor') {
+    if (user.type == 'donor') {
       await getAcceptanceDonorList();
+      await getavailableDonor(user.email);
       await getTakerListByBlood();
     } else {
       await seeTakerAcceptanceList();
@@ -112,77 +111,82 @@ class HomeController extends GetxController {
   }
 
   Future<void> checkCNICVerification() async {
-    bool result = await checkUserCnicVerification();
-    if (!result) showCnicRequired(navigatorKey.currentContext!);
+    final bool? verified = await checkUserCnicVerification();
+    final BuildContext? context = navigatorKey.currentContext;
+    if (verified == false && context != null && context.mounted) {
+      showCnicRequired(context);
+    }
   }
 
   Future<void> getBannersList() async {
-    SharedPreferences prefs = await SharedPreferences.getInstance();
+  try {
+    SharedPreferences prefs =
+        await SharedPreferences.getInstance();
 
     String? cachedData = prefs.getString('banners');
+
     if (cachedData != null) {
       List<dynamic> cachedList = jsonDecode(cachedData);
-      bannerList = cachedList.map((e) => BannerModel.fromJson(e)).toList();
+
+      bannerList = cachedList
+          .map((e) => BannerModel.fromJson(e))
+          .toList();
+
+      update();
     }
 
     List<BannerModel> freshList = await getBanners();
+
     bannerList = freshList;
-    prefs.setString(
-        'banners', jsonEncode(bannerList.map((e) => e.toJson()).toList()));
+
+    await prefs.setString(
+      'banners',
+      jsonEncode(
+        bannerList.map((e) => e.toJson()).toList(),
+      ),
+    );
 
     update();
+  } catch (e) {
+    debugPrint("Get banners error: $e");
   }
-
+}
+  /// Counts the user as active today, once a day.
   Future<void> getTodayActiveUsersList() async {
-    activeUserModel.clear();
-    activeUserModel = await getTodayActiveUsers();
-    if (activeUserModel.isEmpty) {
-      dynamic payload = {
-        'email': UserController.to.userModel!.email,
-        'today': Timestamp.fromDate(DateTime.now())
-      };
-      await addActiveTodayUser(payload);
-    } else {
-      final String today = DateFormat('yyyy-MM-dd').format(DateTime.now());
+    final String? email = UserController.to.userModel?.email;
+    if (email == null) return;
 
-      for (var time in activeUserModel) {
-        final Timestamp? timestamp = time.today;
+    final List<ActiveUserModel>? visits = await getTodayActiveUsers();
+    if (visits == null) return;
+    activeUserModel = visits;
 
-        if (timestamp != null) {
-          final String docDate =
-              DateFormat('yyyy-MM-dd').format(timestamp.toDate());
-
-          if (docDate == today) {
-            break;
-          } else {
-            dynamic payload = {
-              'email': UserController.to.userModel!.email,
-              'today': Timestamp.fromDate(DateTime.now())
-            };
-            await addActiveTodayUser(payload);
-            break;
-          }
-        }
-      }
+    final DateTime now = DateTime.now();
+    if (!wasActiveOn(now, visits)) {
+      await addActiveTodayUser(
+          {'email': email, 'today': Timestamp.fromDate(now)});
     }
-
     update();
   }
+
+  static bool wasActiveOn(DateTime day, List<ActiveUserModel> visits) =>
+      visits.any((visit) => DateUtils.isSameDay(visit.today?.toDate(), day));
 
   Future<void> getTakerListByBlood() async {
     takerList.clear();
     isLoading = true;
 
-    // Get all takers
-    final allTakers = await getTakersList();
+    // Everybody else's requests
+    final allTakers = (await getTakersList())
+        .where((taker) => taker.email != UserController.to.userModel?.email)
+        .toList();
 
     final userBloodGroup = UserController.to.userModel?.bloodgroup;
 
     final matchingBlood =
-        allTakers.where((taker) => taker.bloodType == userBloodGroup).toList();
+        allTakers.where((taker) => taker.blood == userBloodGroup).toList();
 
     final otherBlood =
-        allTakers.where((taker) => taker.bloodType != userBloodGroup).toList();
+        allTakers.where((taker) => taker.blood != userBloodGroup).toList();
 
     takerList = [...matchingBlood, ...otherBlood];
 
@@ -230,7 +234,6 @@ class HomeController extends GetxController {
   }
 
   Future<void> getAcceptanceDonorList() async {
-    donorData == null;
     isBloodJourney = true;
     donorData = await getAcceptanceDonor();
     isBloodJourney = false;
@@ -243,9 +246,9 @@ class HomeController extends GetxController {
     update();
   }
 
-  Future<void> getInitDonorData() async {
+  Future<void> getInitDonorData(String email) async {
     await getAcceptanceDonorList();
-    await getavailableDonor(UserController.to.userModel!.email);
+    await getavailableDonor(email);
     await getTakerListByBlood();
     await getCurrentLocation();
 
@@ -265,13 +268,6 @@ class HomeController extends GetxController {
         cancelLabel: 'Stay',
       );
 
-  Future<void> getNotificationToken() async {
-    String token1 = await notificationServices.getDeviceToken();
-    if (token1 != UserController.to.userModel!.deviceToken) {
-      await updateFCMToken(UserController.to.userModel!.id, token1);
-      UserController.to.onInit();
-    }
-  }
 
   Future<void> getCurrentLocation() async {
     try {
@@ -317,13 +313,6 @@ class HomeController extends GetxController {
     }
   }
 
-  Future<void> updateFCMToken(String userId, String token) async {
-    try {
-      return await _homeRepository.updateFCMToken(userId, token);
-    } catch (e) {
-      Helper.handleError(e, 'Error while updating FCM token!');
-    }
-  }
 
   Future<void> checkAvailabilityDonor() async {
     try {
@@ -385,12 +374,12 @@ class HomeController extends GetxController {
     }
   }
 
-  Future<List<ActiveUserModel>> getTodayActiveUsers() async {
+  Future<List<ActiveUserModel>?> getTodayActiveUsers() async {
     try {
       return await _homeRepository.getTodayActiveUsers();
     } catch (e) {
       Helper.handleError(e, 'Error while getting user data!');
-      return [];
+      return null;
     }
   }
 
@@ -402,13 +391,14 @@ class HomeController extends GetxController {
     }
   }
 
-  Future<bool> checkTakerBloodRequest(Map<String, dynamic> payload) async {
+  /// Null when it could not be checked; the reason has already been shown.
+  Future<bool?> checkTakerBloodRequest(Map<String, dynamic> payload) async {
     try {
       showLoader('checking request');
       return await _homeRepository.checkTakerBloodRequest(payload);
     } catch (e) {
       Helper.handleError(e, 'Error while checking taler blood request!');
-      return false;
+      return null;
     } finally {
       await EasyLoading.dismiss();
     }
@@ -423,12 +413,13 @@ class HomeController extends GetxController {
     }
   }
 
-  Future<bool> checkUserCnicVerification() async {
+  /// Null when it could not be checked, for example without internet.
+  Future<bool?> checkUserCnicVerification() async {
     try {
       return await _homeRepository.checkUserCnicVerification();
     } catch (e) {
-      // Helper.handleError(e, 'Error while checking CNIC verification!');
-      return false;
+      logError('CNIC verification could not be checked: $e');
+      return null;
     }
   }
 }

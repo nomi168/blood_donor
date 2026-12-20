@@ -1,3 +1,5 @@
+import 'package:cloud_firestore/cloud_firestore.dart' show Timestamp;
+
 class VoucherModel {
   final String id;
   final String name;
@@ -47,6 +49,12 @@ class VoucherModel {
     };
   }
 
+  static DateTime _date(dynamic value) => switch (value) {
+        final Timestamp stamp => stamp.toDate(),
+        final DateTime date => date,
+        _ => DateTime.tryParse('$value') ?? DateTime.now(),
+      };
+
   factory VoucherModel.fromMap(Map<String, dynamic> map) {
     return VoucherModel(
       id: map['id'] ?? '',
@@ -57,12 +65,8 @@ class VoucherModel {
       blood: map['blood'] ?? '',
       title: map['title'] ?? '',
       description: map['description'] ?? '',
-      startDate: (map['start_date'] is DateTime)
-          ? map['start_date']
-          : DateTime.tryParse(map['start_date'].toString()) ?? DateTime.now(),
-      endDate: (map['end_date'] is DateTime)
-          ? map['end_date']
-          : DateTime.tryParse(map['end_date'].toString()) ?? DateTime.now(),
+      startDate: _date(map['start_date']),
+      endDate: _date(map['end_date']),
       designName: map['design_name'] ?? '',
       designPath: map['design_path'] ?? '',
       isUsed: map['is_used'] ?? false,

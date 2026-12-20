@@ -11,7 +11,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter_easyloading/flutter_easyloading.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:get/get.dart';
-import 'package:google_maps_flutter/google_maps_flutter.dart';
 import 'package:sizer/sizer.dart';
 
 class _FakeHomeRepository implements HomeRepository {
@@ -58,13 +57,11 @@ void main() {
         home: const SizedBox(),
       ),
     ));
-    final mapController = Completer<GoogleMapController>();
     final controller = Get.put(TakerAnaylsisController(
         payload: model,
-        mapController: mapController,
         homeRepository: repository));
     Get.to(() =>
-        TakerAnalysisScreen(donateModel: model, mapController: mapController));
+        TakerAnalysisScreen(donateModel: model));
     await tester.pump();
     await tester.pump(const Duration(seconds: 1));
 

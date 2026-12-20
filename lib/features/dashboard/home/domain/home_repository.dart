@@ -1,3 +1,4 @@
+import 'package:blood_donor/core/utils/accept_request.dart';
 import 'package:blood_donor/features/dashboard/home/data/datasource/remote_home_datasource.dart';
 import 'package:blood_donor/features/dashboard/home/data/models/active_user_model.dart';
 import 'package:blood_donor/features/dashboard/home/data/models/banner_model.dart';
@@ -31,13 +32,6 @@ class HomeRepository {
     }
   }
 
-  Future<void> updateFCMToken(String userId, String token) async {
-    try {
-      return await _datasource.updateFCMToken(userId, token);
-    } catch (e) {
-      rethrow;
-    }
-  }
 
   Future<void> checkAvailabilityDonor() async {
     try {
@@ -79,7 +73,7 @@ class HomeRepository {
     }
   }
 
-  Future<bool> aceeptDonationRequest(Map<String, dynamic> payload) async {
+  Future<AcceptResult> aceeptDonationRequest(Map<String, dynamic> payload) async {
     try {
       return await _datasource.aceeptDonationRequest(payload);
     } catch (e) {
@@ -132,14 +126,6 @@ class HomeRepository {
     try {
       return await _datasource.updateTakerReceivedStatue(
           takerEmail, donorEmail);
-    } catch (e) {
-      rethrow;
-    }
-  }
-
-  Future<double?> getDonorRating(String Id) async {
-    try {
-      return await _datasource.getDonorRating(Id);
     } catch (e) {
       rethrow;
     }

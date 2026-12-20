@@ -155,6 +155,9 @@ class BloodDonateController extends GetxController {
         logError('Problem: ${p.code}: ${p.msg}');
       }
       return false;
+    } catch (e) {
+      logError('❌ Email not sent. $e');
+      return false;
     } finally {
       await EasyLoading.dismiss();
     }

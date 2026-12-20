@@ -23,8 +23,8 @@ class CompeteJourneyScreen extends StatelessWidget {
     });
     if (!saved) return;
     final int? count = await controller.getDonorBloodCount();
-    if (count == null) return;
-    await controller.updateDonorBloodCount(count + 1);
+    // Going on without the count, or the donation would be saved again
+    if (count != null) await controller.updateDonorBloodCount(count + 1);
     await controller.updateDonorStatus(donateModel.id);
     await controller.addOrUpdateAvailableDonor();
     controller.updateTakerStatus(donateModel.takerId);

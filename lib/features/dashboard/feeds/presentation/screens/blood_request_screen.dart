@@ -9,8 +9,8 @@ import 'package:get/get.dart';
 class BloodRequestScreen extends StatelessWidget {
   const BloodRequestScreen({super.key});
 
-  Future<void> _delete(
-      BuildContext context, BloodRequestController controller) async {
+  Future<void> _delete(BuildContext context, BloodRequestController controller,
+      FeedTakerModel taker) async {
     final bool yes = await confirmDialog(
       context,
       icon: Icons.delete_outline_rounded,
@@ -20,7 +20,7 @@ class BloodRequestScreen extends StatelessWidget {
       cancelLabel: 'Keep it',
     );
     if (!yes) return;
-    if (await controller.deleteBloodRequest(true)) {
+    if (await controller.deleteBloodRequest(taker.takerId)) {
       AppSnack.success('Your blood request has been deleted.');
       controller.getTakerData();
     } else {
@@ -70,7 +70,7 @@ class BloodRequestScreen extends StatelessWidget {
                                   compact: true,
                                   style: AppButtonStyle.soft,
                                   onPressed: () =>
-                                      _delete(context, controller)),
+                                      _delete(context, controller, taker)),
                           ],
                         ),
                       );

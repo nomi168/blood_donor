@@ -39,14 +39,9 @@ class BloodDonateScreen extends StatelessWidget {
       'createdAt': DateTime.now().toIso8601String(),
       'status': ''
     };
-    if (!await c.sendEmail(payload)) {
-      return AppSnack.error(
-          'The blood bank could not be contacted. Please try again.');
-    }
-    if (!await c.addBloodBankDonor(payload)) {
-      return AppSnack.error(
-          'Your donation could not be saved. Please try again.');
-    }
+    if (!await c.addBloodBankDonor(payload)) return;
+    // Only a confirmation for the donor, the bank already has the details
+    await c.sendEmail(payload);
     AppSnack.success('The blood bank has received your details.');
     if (context.mounted) Navigator.of(context).pop();
   }

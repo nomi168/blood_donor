@@ -4,15 +4,16 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:blood_donor/core/constants.dart';
-import 'package:blood_donor/core/utils/api_response.dart';
-import 'package:blood_donor/core/utils/console_logs.dart';
 import 'package:blood_donor/features/auth/data/models/user_model.dart';
-import 'package:blood_donor/features/auth/presentation/controllers/user_controller.dart';
 import 'package:blood_donor/features/dashboard/post_blood/data/models/user_location_model.dart';
 import 'package:blood_donor/features/dashboard/post_blood/domain/repository_post_request.dart';
+import 'package:blood_donor/core/utils/console_logs.dart';
+import 'package:blood_donor/core/utils/map_route.dart';
+import 'package:blood_donor/features/auth/presentation/controllers/user_controller.dart';
+import 'package:blood_donor/features/dashboard/post_blood/presentation/controllers/donor_spots.dart';
+import 'package:blood_donor/features/dashboard/widgets/app_map.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_easyloading/flutter_easyloading.dart';
-import 'package:geocoding/geocoding.dart';
 import 'package:geolocator/geolocator.dart';
 import 'package:get/get.dart';
 import 'package:google_maps_flutter/google_maps_flutter.dart';
@@ -21,11 +22,11 @@ import 'package:http/http.dart' as http;
 
 class PostRequestController extends GetxController {
   final String bloodgroup;
-  PostRequestController({required this.bloodgroup});
+  PostRequestController(
+      {required this.bloodgroup, RepositoryPostRequest? postRequest})
+      : _postRequest = postRequest ?? RepositoryPostRequest();
   static PostRequestController get to => Get.find();
-  final Completer<GoogleMapController> controller =
-      Completer<GoogleMapController>();
-  final RepositoryPostRequest _postRequest = RepositoryPostRequest();
+  final RepositoryPostRequest _postRequest;
   DateTime selectedDate = DateTime.now();
   TimeOfDay selectedTime = TimeOfDay.now();
   TextEditingController hospital = TextEditingController();
@@ -36,7 +37,7 @@ class PostRequestController extends GetxController {
 
   List<String> bloodType = ['Blood', 'Platelets', 'Exchange Blood'];
   List<String> bloodGroups = ['A+', 'B+', 'O+', 'AB+', 'A-', 'B-', 'O-', 'AB-'];
-   List<String> patientCase = ['normal', 'critical'];
+  List<String> patientCase = ['normal', 'critical'];
   List<Map<String, dynamic>> imageList = [];
 
   String selectedBlood = '';
@@ -57,41 +58,184 @@ class PostRequestController extends GetxController {
       blood.text = bloodgroup;
     }
     super.onInit();
-    donorOnMap();
+    location.addListener(_addressChanged);
+    _findArea();
+    loadDonors();
   }
 
-  Future<void> getUserList(String blood) async {
-    userList.clear();
-    userList = await getUserData(blood);
-    update();
+  @override
+  void onClose() {
+    _typing?.cancel();
+    location.removeListener(_addressChanged);
+    super.onClose();
   }
 
-  Future<void> getUserLocationList() async {
-    try {
-      showLoader('please wait...');
-      userLocationList.clear();
-      filteredList.clear();
-      imageList.clear();
-      userLocationList = await getDonorLocations();
+  // ---- the map: donors of every blood group, from the first step on
 
-      for (var location in userLocationList) {
-        for (var data in userList) {
-          if (data.id == location.userId) {
-            filteredList.add(location);
-            imageList.add({
-              'user_id': data.id,
-              'image': data.image,
-            });
-          }
-        }
-      }
-      filteredList;
-    } catch (e) {
-    } finally {
-      await EasyLoading.dismiss();
+  static const int radiusInKm = 5;
+  List<DonorSpot> spots = [];
+  bool isFindingDonors = false;
+  LatLng? hospitalPlace;
+
+  /// Where the patient lives, until the hospital is known.
+  LatLng? area;
+  String? mapProblem;
+  bool _donorsFailed = false;
+  Timer? _typing;
+  String _address = '';
+  Future<void>? _loading;
+  List<UserModel> _donors = [];
+
+  /// Red ones have the chosen blood group and are close to the hospital.
+  List<DonorPlace> get donorPlaces => [
+        for (final DonorSpot spot in spots)
+          (
+            place: spot.place,
+            group: spot.group,
+            near: (blood.text.isEmpty || spot.group == blood.text) &&
+                _isClose(spot)
+          )
+      ];
+
+  bool _isClose(DonorSpot spot) =>
+      hospitalPlace == null ||
+      kmBetween(hospitalPlace!, spot.place) <= radiusInKm;
+
+  /// What the map shows, in words.
+  String get donorsInWords {
+    if (spots.isEmpty) {
+      return isFindingDonors
+          ? 'Looking for donors'
+          : 'No donors on the map yet';
     }
+    final String group = blood.text;
+    final int all = spots.where(_isClose).length;
+    final int same =
+        spots.where((it) => it.group == group && _isClose(it)).length;
+    return '$all ${all == 1 ? 'donor' : 'donors'}'
+        '${hospitalPlace == null ? '' : ' within $radiusInKm km'}'
+        '${group.isEmpty ? '' : ', $same with $group'}';
+  }
 
+  Future<void> _findArea() async {
+    if (!Get.isRegistered<UserController>()) return;
+    try {
+      area = await findPlace(UserController.to.userModel?.location ?? '');
+      if (!isClosed) update();
+    } catch (e) {
+      logError('The area is not known: ${e.runtimeType}');
+    }
+  }
+
+  void _addressChanged() {
+    final String text = location.text.trim();
+    if (text == _address) return;
+    _address = text;
+    _typing?.cancel();
+    _typing = Timer(const Duration(milliseconds: 900), _findHospital);
+  }
+
+  Future<void> _findHospital() async {
+    final String text = _address;
+    LatLng? place;
+    String? problem;
+    try {
+      place = await findPlace(text);
+      if (place == null && text.isNotEmpty) {
+        problem = 'This address is not on the map.';
+      }
+    } catch (e) {
+      problem = 'The address could not be looked up. Check your internet.';
+    }
+    // Something else was typed in the meantime
+    if (isClosed || text != _address) return;
+    hospitalPlace = place;
+    mapProblem = problem;
     update();
+  }
+
+  void retryMap() {
+    mapProblem = null;
+    update();
+    if (_donorsFailed) loadDonors();
+    if (_address.isNotEmpty && hospitalPlace == null) _findHospital();
+  }
+
+  /// All donors with their addresses. Asked once, and again after an error.
+  Future<void> loadDonors() => _loading ??= _loadDonors();
+
+  Future<void> _loadDonors() async {
+    isFindingDonors = true;
+    _donorsFailed = false;
+    update();
+    try {
+      final (users, places) = await (
+        _postRequest.getUserData(''),
+        _postRequest.getDonorLocations()
+      ).wait;
+      _donors = users;
+      userLocationList = places;
+    } catch (e) {
+      logError('Donors could not be loaded: $e');
+      _loading = null;
+      _donorsFailed = true;
+      isFindingDonors = false;
+      if (isClosed) return;
+      mapProblem = 'Donors could not be loaded. Check your internet.';
+      update();
+      return;
+    }
+    _showDonors();
+  }
+
+  Future<void> _showDonors() async {
+    spots = [];
+    // The chosen blood group first
+    final List<DonorAddress> all = _addresses((_) => true)
+      ..sort((a, b) =>
+          (a.group == blood.text ? 0 : 1) - (b.group == blood.text ? 0 : 1));
+    await findSpots(all, (found) {
+      spots = [...spots, ...found];
+      update();
+    }, isStopped: () => isClosed);
+    isFindingDonors = false;
+    if (!isClosed) update();
+  }
+
+  List<DonorAddress> _addresses(bool Function(UserModel) test) {
+    final Map<String, UserModel> donors = {
+      for (final UserModel donor in _donors) donor.id: donor
+    };
+    return [
+      for (final UserLocationModel it in userLocationList)
+        if (donors[it.userId] case final UserModel donor when test(donor))
+          (address: it.userLcoation, group: donor.bloodgroup)
+    ];
+  }
+
+  List<DonorAddress> get otherDonors =>
+      _addresses((donor) => donor.bloodgroup != blood.text.trim());
+
+  /// The donors who will be asked: those with the chosen blood group.
+  Future<void> prepareDonors() async {
+    showLoader('please wait...');
+    await loadDonors();
+    await EasyLoading.dismiss();
+    if (_donorsFailed) {
+      AppSnack.error('Donors could not be loaded. Check your internet.');
+    }
+    userList = _donors
+        .where((donor) => donor.bloodgroup == blood.text.trim())
+        .toList();
+    final Map<String, UserModel> asked = {
+      for (final UserModel donor in userList) donor.id: donor
+    };
+    filteredList =
+        userLocationList.where((it) => asked.containsKey(it.userId)).toList();
+    imageList = [
+      for (final it in filteredList)
+        {'user_id': it.userId, 'image': asked[it.userId]!.image}
+    ];
   }
 
   Future<void> getCurrentAddress() async {
@@ -131,10 +275,11 @@ class PostRequestController extends GetxController {
       if (locations.isNotEmpty) {
         location.text = locations;
       } else {
-        location.text = "Address not found";
+        AppSnack.error("Your address could not be found. Please type it.");
       }
     } catch (e) {
-      AppSnack.error("Location permission denied.");
+      AppSnack.error(
+          "Your location could not be found. Turn it on, or type the address.");
     } finally {
       isLoading = false;
       update();
@@ -174,70 +319,6 @@ class PostRequestController extends GetxController {
     if (pickedFile != null) {
       selectedImage = File(pickedFile.path);
       update();
-    }
-  }
-
-  Future<void> donorOnMap() async {
-    try {
-      // Fetch all donor locations from Firestore
-
-      Set<Marker> newMarkers = {};
-
-      // Get taker location from the widget
-      List<String> extraLocations = [UserController.to.userModel!.location];
-
-      for (String extraLocation in extraLocations) {
-        List<Location> locations = await locationFromAddress(extraLocation);
-        if (locations.isNotEmpty) {
-          Location loc = locations.first;
-
-          // Add marker for taker location
-          newMarkers.add(Marker(
-            markerId: MarkerId(extraLocation),
-            position: LatLng(loc.latitude, loc.longitude),
-            infoWindow: InfoWindow(title: extraLocation),
-          ));
-
-          // Animate camera to the taker location
-          final GoogleMapController controllers = await controller.future;
-          controllers.animateCamera(
-            CameraUpdate.newLatLngZoom(
-              LatLng(loc.latitude, loc.longitude),
-              10.0, // Adjust zoom level as needed
-            ),
-          );
-        }
-      }
-
-      update();
-
-      logSuccess('Nearby donors saved to file.');
-    } catch (e) {
-      logError(e.toString());
-    }
-  }
-
-  Future<List<UserModel>> getUserData(String blood) async {
-    try {
-      showLoader('please wait...');
-      return await _postRequest.getUserData(blood);
-    } catch (e) {
-      Helper.handleError(e, 'Error while getting user data!');
-      return [];
-    } finally {
-      await EasyLoading.dismiss();
-    }
-  }
-
-  Future<List<UserLocationModel>> getDonorLocations() async {
-    try {
-      showLoader('please wait...');
-      return await _postRequest.getDonorLocations();
-    } catch (e) {
-      Helper.handleError(e, 'Error while getting user data!');
-      return [];
-    } finally {
-      await EasyLoading.dismiss();
     }
   }
 }

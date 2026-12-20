@@ -15,28 +15,42 @@ class LoginScreen extends StatelessWidget {
     if (controller.email.text.trim().isEmpty) {
       return AppSnack.error('Enter your email.');
     }
+
     if (!controller.email.text.contains('@')) {
       return AppSnack.error('This email address is not complete.');
     }
+
     if (controller.password.text.isEmpty) {
       return AppSnack.error('Enter your password.');
     }
+
     controller.userModel = await controller.loginToFirebase(
-        controller.email.text.trim(), controller.password.text.trim());
+      controller.email.text.trim(),
+      controller.password.text.trim(),
+    );
+
     if (controller.userModel == null) return;
 
-    Get.put(UserController(), permanent: true);
-    UserController.to.userModel = controller.userModel;
-    UserController.to.isUserData = true;
-    controller.update();
+    UserController.signIn(controller.userModel!);
 
-    final SharedPreferences prefs = await SharedPreferences.getInstance();
-    prefs.setString('user_email', controller.userModel!.email);
-    prefs.setString('user_uid', controller.userModel!.id);
+    // Save login information
+    final prefs = await SharedPreferences.getInstance();
+
+    await prefs.setString(
+      'user_email',
+      controller.userModel!.email,
+    );
+
+    await prefs.setString(
+      'user_uid',
+      controller.userModel!.id,
+    );
 
     AppSnack.success('You are logged in.', title: 'Welcome back');
+
     controller.email.clear();
     controller.password.clear();
+
     Get.offAll(() => Dashboard());
   }
 

@@ -70,16 +70,27 @@ class AccountController extends GetxController {
 
   void startCountdown() {
     timer?.cancel();
-    timer = Timer.periodic(Duration(seconds: 1), (timer) {
-      final now = DateTime.now();
-      if (nextDonationDate != null && nextDonationDate!.isAfter(now)) {
-        remainingTime = nextDonationDate!.difference(now);
-      } else {
-        remainingTime = Duration.zero; // Countdown reached zero
-        timer.cancel();
-      }
-      update();
-    });
+    if (isClosed) return;
+    timer = Timer.periodic(const Duration(seconds: 1), (_) => _tick());
+    _tick(); // Or the page would say 'Ready to donate' for a second
+  }
+
+  void _tick() {
+    final Duration left =
+        nextDonationDate?.difference(DateTime.now()) ?? Duration.zero;
+    if (left > Duration.zero) {
+      remainingTime = left;
+    } else {
+      remainingTime = Duration.zero; // Countdown reached zero
+      timer?.cancel();
+    }
+    update();
+  }
+
+  @override
+  void onClose() {
+    timer?.cancel();
+    super.onClose();
   }
 
   Future<void> checkingDonorAvailable() async {
@@ -140,13 +151,14 @@ class AccountController extends GetxController {
     }
   }
 
-  Future<bool> checkUserCnicVerification(String card) async {
+  /// Null when it could not be checked; the reason has already been shown.
+  Future<bool?> checkUserCnicVerification(String card) async {
     try {
       showLoader('checking...');
       return await _accountRepository.checkUserCnicVerification(card);
     } catch (e) {
       Helper.handleError(e, 'Error while checking CNIC verification!');
-      return false;
+      return null;
     } finally {
       await EasyLoading.dismiss();
     }

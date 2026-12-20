@@ -12,6 +12,7 @@ class UserSwticherController extends GetxController {
   final AccountRepository _accountRepository = AccountRepository();
   String selectedOption = '';
   bool checkExistDonor = false;
+  bool isLoading = false;
 
 
   @override
@@ -21,6 +22,7 @@ class UserSwticherController extends GetxController {
   }
 
   Future<void> onInitData() async {
+    isLoading = true;
     bool result =
         await checkingDonorSwitcher(UserController.to.userModel!.email);
     if (result == true) {
@@ -51,6 +53,7 @@ class UserSwticherController extends GetxController {
         checkExistDonor == false) {
       selectedOption = 'taker';
     }
+    isLoading = false;
     update();
 
     // WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -61,7 +64,10 @@ class UserSwticherController extends GetxController {
   /// Saves the new role and restarts the app in it.
   Future<void> switchTo(String role) async {
     final String email = UserController.to.userModel!.email;
-    final bool ready = role != 'taker' || await addingDonorSwitcher(email);
+    // Saved once, it lets a taker switch back to donor
+    final bool ready = role != 'taker' ||
+        checkExistDonor ||
+        await addingDonorSwitcher(email);
     if (ready && await updateUserType(role, email)) {
       Restart.restartApp();
     } else {

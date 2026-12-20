@@ -23,10 +23,17 @@ class CardScanningController extends GetxController {
 
   Future<void> scanCnic(ImageSource imageSource) async {
     /// you will need to pass one argument of "ImageSource" as shown here
-    CnicModel cnicModel =
-        await CnicScanner().scanImage(imageSource: imageSource);
-
-    _cnicModel = cnicModel;
+    try {
+      _cnicModel = await CnicScanner().scanImage(imageSource: imageSource);
+    } catch (e) {
+      Helper.handleError(e, 'Error while scanning cnic!');
+      AppSnack.error('The card could not be read. Please scan it again.');
+      return;
+    }
+    // Nothing was picked: keep what an earlier scan has found
+    if (_cnicModel.cnicNumber.isEmpty && cnicTEController.text.isNotEmpty) {
+      return;
+    }
     nameTEController.text = _cnicModel.cnicHolderName;
     cnicTEController.text = _cnicModel.cnicNumber;
     dobTEController.text = _cnicModel.cnicHolderDateOfBirth;
@@ -36,20 +43,14 @@ class CardScanningController extends GetxController {
     update();
   }
 
-  bool isEligible({
-    required String dob,
-    required String doi,
-  }) {
-    final DateFormat formatter = DateFormat("dd/MM/yyyy");
+  /// At least 18 years old [today].
+  bool isEligible({required String dob, DateTime? today}) {
+    final DateTime dateOfBirth = DateFormat("dd/MM/yyyy").parse(dob);
+    final DateTime now = today ?? DateTime.now();
 
-    DateTime dateOfBirth = formatter.parse(dob);
-    DateTime dateOfIssue = formatter.parse(doi);
-
-    int age = dateOfIssue.year - dateOfBirth.year;
-
-    if (dateOfIssue.month < dateOfBirth.month ||
-        (dateOfIssue.month == dateOfBirth.month &&
-            dateOfIssue.day < dateOfBirth.day)) {
+    int age = now.year - dateOfBirth.year;
+    if (now.month < dateOfBirth.month ||
+        (now.month == dateOfBirth.month && now.day < dateOfBirth.day)) {
       age--;
     }
 

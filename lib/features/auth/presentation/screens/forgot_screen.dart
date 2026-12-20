@@ -14,8 +14,9 @@ class OTPForgetScreen extends StatelessWidget {
     if (controller.email.text.trim().isEmpty) {
       return AppSnack.error('Enter your email.');
     }
-    final bool unused =
+    final bool? unused =
         await controller.checkEmail(controller.email.text.trim());
+    if (unused == null) return;
     if (unused) return AppSnack.error('No account uses this email.');
     controller.isCheck = true;
     controller.update();

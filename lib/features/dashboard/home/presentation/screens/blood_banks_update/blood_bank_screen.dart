@@ -1,3 +1,4 @@
+import 'package:blood_donor/features/dashboard/home/presentation/screens/blood_banks_update/blood_bank_route_screen.dart';
 import 'package:blood_donor/common/ui/ui.dart';
 import 'package:blood_donor/features/dashboard/home/data/models/blood_bank_model.dart';
 import 'package:blood_donor/features/dashboard/home/presentation/controllers/blood_bank_controller.dart';
@@ -105,7 +106,7 @@ class _BankCard extends StatelessWidget {
                   icon: Icons.map_outlined,
                   style: AppButtonStyle.soft,
                   onPressed: () =>
-                      controller.showLocationPopup(context, bank.address)),
+                      openPage(context, BloodBankRouteScreen(bank: bank))),
             ),
             const SizedBox(width: 10),
             Expanded(

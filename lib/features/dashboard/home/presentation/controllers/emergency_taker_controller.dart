@@ -32,7 +32,9 @@ class EmergencyTakerController extends GetxController {
     takerModel = await checkTakerCondition();
 
     if (takerModel != null) {
-      DateTime createdAt = DateTime.parse(takerModel!.createdAt!);
+      // Missing for a moment right after posting: count from now then
+      final DateTime createdAt =
+          DateTime.tryParse(takerModel!.createdAt ?? '') ?? DateTime.now();
       notedTime = createdAt.add(const Duration(hours: 6));
 
       if (takerModel!.situation == 'normal') {

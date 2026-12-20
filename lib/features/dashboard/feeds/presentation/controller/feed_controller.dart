@@ -2,7 +2,6 @@ import 'dart:async';
 
 import 'package:blood_donor/core/constants.dart';
 import 'package:blood_donor/core/utils/api_response.dart';
-import 'package:blood_donor/core/utils/console_logs.dart';
 import 'package:blood_donor/features/auth/presentation/controllers/user_controller.dart';
 import 'package:blood_donor/features/dashboard/feeds/data/models/feed_taker_model.dart';
 import 'package:blood_donor/features/dashboard/feeds/domain/feed_repository.dart';
@@ -11,13 +10,10 @@ import 'package:flutter_easyloading/flutter_easyloading.dart';
 import 'package:geocoding/geocoding.dart';
 import 'package:geolocator/geolocator.dart';
 import 'package:get/get.dart';
-import 'package:google_maps_flutter/google_maps_flutter.dart';
 
 class FeedController extends GetxController {
   final FeedRepository _feedRepository = FeedRepository();
   TextEditingController searchController = TextEditingController();
-  final Completer<GoogleMapController> controllers =
-      Completer<GoogleMapController>();
   static FeedController get to => Get.find();
   List<FeedTakerModel> takerList = [];
   List<FeedTakerModel> filterList = [];
@@ -30,82 +26,56 @@ class FeedController extends GetxController {
     getTakerData();
     getavailableDonor(UserController.to.userModel!.email);
     deleteExpiredRequests();
-    getCurrentLocation();
   }
 
   Future<void> getTakerData() async {
-    takerList.clear();
+    takerList = [];
     isLoading = true;
     update();
 
-    try {
-      // ✅ Step 1: Get donor's current live location
-      Position donorPosition = await Geolocator.getCurrentPosition(
-        desiredAccuracy: LocationAccuracy.high,
-      );
-
-      // ✅ Step 2: Fetch all takers
-      List<FeedTakerModel> allTakers = await getFeedTakerData();
-
-      // ✅ Step 3: Filter takers within 50 km radius
-      List<FeedTakerModel> nearbyTakers = [];
-
-      for (var taker in allTakers) {
-        if (taker.location == null || taker.location!.isEmpty) continue;
-
-        try {
-          // Convert taker address to coordinates
-          List<Location> takerLocations =
-              await locationFromAddress(taker.location!);
-
-          if (takerLocations.isNotEmpty) {
-            double distanceInMeters = Geolocator.distanceBetween(
-              donorPosition.latitude,
-              donorPosition.longitude,
-              takerLocations.first.latitude,
-              takerLocations.first.longitude,
-            );
-
-            // ✅ Only add if within 50km
-            if (distanceInMeters <= 50000) {
-              nearbyTakers.add(taker);
-            }
-          }
-        } catch (e) {
-          debugPrint("Error converting taker location: $e");
-        }
-      }
-
-      // ✅ Step 4: Sort by situation (critical first)
-      nearbyTakers.sort((a, b) {
-        if (a.situation == 'critical' && b.situation != 'critical') return -1;
-        if (a.situation != 'critical' && b.situation == 'critical') return 1;
-        return 0;
-      });
-
-      takerList = nearbyTakers;
-    } catch (e) {
-      debugPrint("Error in getTakerData: $e");
-    }
+    takerList = await _nearby(await getFeedTakerData());
+    // Critical patients first
+    final List<FeedTakerModel> critical =
+        takerList.where((taker) => taker.situation == 'critical').toList();
+    takerList = [
+      ...critical,
+      ...takerList.where((taker) => taker.situation != 'critical')
+    ];
 
     isLoading = false;
-    update();
+    filterUsers(searchController.text);
   }
 
-  // Future<void> getTakerData() async {
-  //   takerList.clear();
-  //   isLoading = true;
-  //   update();
-  //   takerList = await getFeedTakerData();
-  //   takerList.sort((a, b) {
-  //     if (a.situation == 'critical' && b.situation != 'critical') return -1;
-  //     if (a.situation != 'critical' && b.situation == 'critical') return 1;
-  //     return 0;
-  //   });
-  //   isLoading = false;
+  /// The requests within 50 km, or all of them when the phone doesn't know
+  /// where it is.
+  Future<List<FeedTakerModel>> _nearby(List<FeedTakerModel> takers) async {
+    final Position donor;
+    try {
+      donor = await Geolocator.getCurrentPosition(
+        desiredAccuracy: LocationAccuracy.high,
+      );
+    } catch (e) {
+      debugPrint("Showing all requests, no location: $e");
+      return takers;
+    }
 
-  //   update();
-  // }
+    final List<FeedTakerModel> nearby = [];
+    for (final taker in takers) {
+      if (taker.location == null || taker.location!.isEmpty) continue;
+      try {
+        final List<Location> found = await locationFromAddress(taker.location!);
+        if (found.isNotEmpty &&
+            Geolocator.distanceBetween(donor.latitude, donor.longitude,
+                    found.first.latitude, found.first.longitude) <=
+                50000) {
+          nearby.add(taker);
+        }
+      } catch (e) {
+        debugPrint("Error converting taker location: $e");
+      }
+    }
+    return nearby;
+  }
 
   void filterUsers(String? query) {
     if (query == null || query.trim().isEmpty) {
@@ -120,28 +90,6 @@ class FeedController extends GetxController {
     }
     update();
   }
-
-  Future<void> getCurrentLocation() async {
-    try {
-      Position position = await Geolocator.getCurrentPosition(
-        desiredAccuracy: LocationAccuracy.high,
-      );
-
-      final GoogleMapController controller = await controllers.future;
-
-      controller.animateCamera(
-        CameraUpdate.newLatLngZoom(
-          LatLng(position.latitude, position.longitude),
-          9.6,
-        ),
-      );
-
-      update();
-    } catch (e) {
-      logError("Error: $e");
-    }
-  }
-   
 
   Future<List<FeedTakerModel>> getFeedTakerData() async {
     try {
@@ -164,9 +112,11 @@ class FeedController extends GetxController {
     }
   }
 
-  Future<void> sendNotification(String email) async {
+  Future<void> sendNotification(String email,
+      {bool wantsToChat = false}) async {
     try {
-      return await _feedRepository.sendNotification(email);
+      return await _feedRepository.sendNotification(email,
+          wantsToChat: wantsToChat);
     } catch (e) {
       Helper.handleError(e, 'Error while sending notification!');
     }
@@ -190,13 +140,14 @@ class FeedController extends GetxController {
     }
   }
 
-  Future<bool> checkUserCnicVerification(String card) async {
+  /// Null when it could not be checked; the reason has already been shown.
+  Future<bool?> checkUserCnicVerification(String card) async {
     try {
       showLoader('checking...');
       return await _feedRepository.checkUserCnicVerification(card);
     } catch (e) {
       Helper.handleError(e, 'Error while checking CNIC verification!');
-      return false;
+      return null;
     } finally {
       await EasyLoading.dismiss();
     }

@@ -1,3 +1,4 @@
+import 'package:blood_donor/core/utils/push.dart';
 // ignore_for_file: use_key_in_widget_constructors, unused_local_variable
 
 import 'dart:developer';
@@ -46,11 +47,13 @@ void main() async {
       logSuccess("✅ User found: ${userController.userModel!.email}");
     } else {
       logError("⚠️ User model is null — navigating to login screen.");
+      // The dashboard can't work without a user
+      userUid = null;
     }
   } else {
     logError("⚠️ No saved UID found — first-time user or logged out.");
   }
-  NotificationStorage.initializeNotificationsStorage1();
+  await NotificationStorage.initializeNotificationsStorage1();
   Get.put(NotificationsProvider(), permanent: true);
   NotificationServices.requestNotificationPermission();
   FirebaseAnalytics analytics = FirebaseAnalytics.instance;
@@ -58,6 +61,7 @@ void main() async {
       FirebaseAnalyticsObserver(analytics: analytics);
 
   FirebaseMessaging.onBackgroundMessage(myBackgroundMessageHandler);
+  FirebaseMessaging.instance.onTokenRefresh.listen(Push.keepToken);
 
   FirebaseMessaging.instance.getInitialMessage().then((val) async {
     if (val != null) {
@@ -79,27 +83,7 @@ void main() async {
 
     await NotificationStorage.initializeNotificationsStorage1();
     await NotificationServices().showNotification(event);
-    NotificationType? notificationType;
-    log("Event is ${event.data["type"]}");
-
-    switch (event.data["type"]) {
-      case 'request_notification':
-        notificationType = NotificationType.order;
-        break;
-      case 'accept_notification':
-        notificationType = NotificationType.promotion;
-        break;
-
-      default:
-        break;
-    }
-    if (event.data['type'] != "chat") {
-      await NotificationStorage.pushNewNotification(NotificationModel(
-          id: 12,
-          notificationType: notificationType ?? NotificationType.order,
-          title: event.notification!.title ?? "",
-          content: event.notification!.body ?? ""));
-    }
+    await _keepNotification(event);
 
     await NotificationsProvider.to.loadNotifications();
   });
@@ -123,37 +107,34 @@ Future<void> myBackgroundMessageHandler(RemoteMessage message) async {
 
   await NotificationStorage.initializeNotificationsStorage1();
 
-  NotificationType? notificationType;
-  switch (message.data['type']) {
-    case 'request_notification':
-      notificationType = NotificationType.order;
-      break;
-    case 'accept_notification':
-      notificationType = NotificationType.promotion;
-      break;
+  await _keepNotification(message);
+}
 
-    // Add more cases as needed
-    default:
-      break;
-  }
+/// Adds [message] to the notifications page. Chat messages are not kept.
+Future<void> _keepNotification(RemoteMessage message) async {
+  final RemoteNotification? notification = message.notification;
+  final String? type = message.data['type'];
+  if (notification == null || type == 'chat') return;
 
-  if (message.data['type'] != "chat") {
-    await NotificationStorage.pushNewNotification(NotificationModel(
-        id: 12,
-        notificationType: notificationType ?? NotificationType.order,
-        title: message.notification!.title ?? "",
-        content: message.notification!.body ?? ""));
-  }
+  await NotificationStorage.pushNewNotification(NotificationModel(
+      id: 12,
+      notificationType: switch (type) {
+        'accept_notification' ||
+        'blood_accept_notification' =>
+          NotificationType.promotion,
+        _ => NotificationType.order,
+      },
+      title: notification.title ?? "",
+      content: notification.body ?? ""));
 }
 
 bool isBottomSheetOpen = false;
 Future<void> handleMessage() async {
   if (!isBottomSheetOpen) {
-    isBottomSheetOpen = true;
-
     BuildContext? context = navigatorKey.currentContext;
 
     if (context != null) {
+      isBottomSheetOpen = true;
       if (Navigator.canPop(context)) {
         Navigator.pop(context);
       }

@@ -58,10 +58,10 @@ class FeedTakerModel {
         note: json['note'],
         blood: json['blood'],
         situation: json['situation'],
-        rating: json['rating'],
+        rating: json['rating']?.toString(),
         status: json['status'],
         bloodImage: json['blood_image'],
-        createdAt: json['createdAt'] != null
+        createdAt: json['createdAt'] is Timestamp
             ? (json['createdAt'] as Timestamp).toDate().toIso8601String()
             : null,
         isEmergencyHelp: json['emergency_help']);

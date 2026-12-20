@@ -3,9 +3,9 @@ import 'dart:io';
 import 'package:blood_donor/common/ui/ui.dart';
 import 'package:blood_donor/core/constants.dart';
 import 'package:blood_donor/core/utils/api_response.dart';
+import 'package:blood_donor/core/utils/console_logs.dart';
 import 'package:blood_donor/features/auth/domain/auth_repository.dart';
 import 'package:blood_donor/features/auth/presentation/screens/animate_camera_screen.dart';
-import 'package:blood_donor/main.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_easyloading/flutter_easyloading.dart';
 import 'package:flutter_image_compress/flutter_image_compress.dart';
@@ -38,78 +38,51 @@ class SignupController extends GetxController {
 
   File? image;
 
+  static const int _maxFileSize = 1024 * 1024;
+
   Future<void> getImage(ImageSource source) async {
-    final picker = ImagePicker();
-    debugPrint("Hello $source");
-    final pickedFile;
-    if (ImageSource.camera == source) {
-      pickedFile = await Get.to(() => const FaceScanCamera());
-    } else {
-      pickedFile = await picker.pickImage(source: source);
+    try {
+      final String? picked = source == ImageSource.camera
+          ? (await Get.to(() => const FaceScanCamera()) as File?)?.path
+          : (await ImagePicker().pickImage(source: source))?.path;
+      if (picked != null) await _usePhoto(File(picked));
+    } catch (e) {
+      logError('Photo failed: $e');
+      AppSnack.error('This photo could not be used. Please try another one.');
     }
+  }
 
-    if (pickedFile != null) {
-      final fileSize = await File(pickedFile.path).length();
-      const maxFileSize = 1 * 1024 * 1024; // 1MB in bytes
-
-      if (fileSize > maxFileSize) {
-        final compressedFile = await _compressImage(File(pickedFile.path));
-        final compressedFileSize = await compressedFile.length();
-
-        if (compressedFileSize > maxFileSize) {
-          _showFileSizeExceededMessage();
-        } else {
-          final faceDetected = await hasFace(compressedFile);
-
-          if (faceDetected) {
-            image = compressedFile;
-            update();
-          } else {
-            AppSnack.error('Please use a photo that clearly shows your face.');
-          }
-
-          update();
-        }
-      } else {
-        final faceDetected = await hasFace(File(pickedFile.path));
-
-        if (faceDetected) {
-          image = File(pickedFile.path);
-          update();
-        } else {
-          AppSnack.error('Please use a photo that clearly shows your face.');
-        }
-        update();
+  Future<void> _usePhoto(File photo) async {
+    if (await photo.length() > _maxFileSize) {
+      final File? smaller = await _compressImage(photo);
+      if (smaller == null) {
+        return AppSnack.error(
+            'This photo is too large. Please choose a smaller one.');
       }
-    } else {
-      print('No image selected.');
+      photo = smaller;
     }
-    Navigator.pop(navigatorKey.currentContext!);
+    if (!await hasFace(photo)) {
+      return AppSnack.error('Please use a photo that clearly shows your face.');
+    }
+    image = photo;
+    update();
   }
 
-  Future<File> _compressImage(File file) async {
+  /// Lowers the quality step by step. Null when the photo stays over 1 MB.
+  Future<File?> _compressImage(File file) async {
     final dir = await getTemporaryDirectory();
-    final targetPath = path.join(dir.absolute.path, 'temp.jpg');
-
-    var result = await FlutterImageCompress.compressAndGetFile(
-      file.absolute.path,
-      targetPath,
-      quality: 80,
-    );
-
-    while ((await result!.length()) > 1 * 1024 * 1024) {
-      result = await FlutterImageCompress.compressAndGetFile(
-        file.absolute.path,
-        targetPath,
-        quality: 70, // Adjust quality parameter to further reduce file size
-      );
+    for (final int quality in const [80, 60, 40, 20]) {
+      // A new name each time, or the old photo would stay in the image cache.
+      final String target = path.join(dir.absolute.path,
+          'profile_${DateTime.now().microsecondsSinceEpoch}.jpg');
+      final result = await FlutterImageCompress.compressAndGetFile(
+          file.absolute.path, target,
+          quality: quality);
+      if (result != null && await result.length() <= _maxFileSize) {
+        return File(result.path);
+      }
     }
-    // log(result.path);
-    return File(result.path);
-  }
-
-  void _showFileSizeExceededMessage() {
-    AppSnack.error('This photo is too large. Please choose a smaller one.');
+    return null;
   }
 
   Future<void> showPickerOptions(BuildContext context) async {
@@ -130,11 +103,17 @@ class SignupController extends GetxController {
               MenuRow(
                   icon: Icons.photo_camera_outlined,
                   title: 'Take a photo',
-                  onTap: () => getImage(ImageSource.camera)),
+                  onTap: () {
+                    Navigator.pop(context);
+                    getImage(ImageSource.camera);
+                  }),
               MenuRow(
                   icon: Icons.photo_library_outlined,
                   title: 'Choose from gallery',
-                  onTap: () => getImage(ImageSource.gallery)),
+                  onTap: () {
+                    Navigator.pop(context);
+                    getImage(ImageSource.gallery);
+                  }),
             ],
           ),
         ),
@@ -159,13 +138,15 @@ class SignupController extends GetxController {
     return faces.isNotEmpty; // ✅ true if face detected
   }
 
-  Future<bool> checkEmail(String email) async {
+  /// True when no account uses [email] yet, null when it could not be
+  /// checked (the reason has already been shown).
+  Future<bool?> checkEmail(String email) async {
     try {
       showLoader('checking email');
       return await _authRepository.checkEmail(email);
     } catch (e) {
       Helper.handleError(e, "Error while checking email!");
-      return false;
+      return null;
     } finally {
       await EasyLoading.dismiss();
     }

@@ -17,13 +17,15 @@ class RemotePostRequestDatasource {
   Future<bool> postBloodRequest(Map<String, dynamic> payload) async {
     try {
       final FirebaseFirestore _firestore = FirebaseFirestore.instance;
+      final DocumentReference docRef = _firestore.collection('taker').doc();
 
       if (payload['blood_image'] != null && payload['blood_image'].isNotEmpty) {
         final file1 = File(payload['blood_image']);
         logSuccess("File is $file1");
 
         if (await file1.exists()) {
-          String bloodName = payload['name'] + '.jpg';
+          // Its own name, or it would replace the slip of an earlier request
+          String bloodName = '${docRef.id}.jpg';
 
           final Reference storageReference =
               FirebaseStorage.instance.ref().child('blood_images/$bloodName');
@@ -45,7 +47,6 @@ class RemotePostRequestDatasource {
       payload['createdAt'] = FieldValue.serverTimestamp();
 
       // One write, so a request can't be left behind without its taker_id
-      final DocumentReference docRef = _firestore.collection('taker').doc();
       await docRef.set({...payload, 'taker_id': docRef.id});
       return true;
     } catch (error) {
@@ -53,27 +54,24 @@ class RemotePostRequestDatasource {
     }
   }
 
+  /// Donors with this blood group, or all of them when it is empty.
   Future<List<UserModel>> getUserData(String blood) async {
-    try {
-      List<UserModel> userList = [];
-      QuerySnapshot chatQuerySnapshot = await FirebaseFirestore.instance
-          .collection('users')
-          .where('type', isEqualTo: 'donor')
-          .where('bloodgroup', isEqualTo: blood)
-          .get();
-
-      if (chatQuerySnapshot.docs.isNotEmpty) {
-        for (var doc in chatQuerySnapshot.docs) {
-          userList
-              .add(UserModel.fromJson((doc.data() as Map<String, dynamic>)));
-        }
-      } else {
-        logError('data not found!');
-      }
-      return userList;
-    } catch (e) {
-      rethrow;
+    Query<Map<String, dynamic>> donors = FirebaseFirestore.instance
+        .collection('users')
+        .where('type', isEqualTo: 'donor');
+    if (blood.isNotEmpty) {
+      donors = donors.where('bloodgroup', isEqualTo: blood);
     }
+    final List<UserModel> userList = [];
+    for (final doc in (await donors.get()).docs) {
+      try {
+        userList.add(UserModel.fromJson(doc.data()));
+      } catch (e) {
+        // One incomplete account must not hide all the others
+        logError('Skipping donor ${doc.id}: $e');
+      }
+    }
+    return userList;
   }
 
   Future<List<UserLocationModel>> getDonorLocations() async {

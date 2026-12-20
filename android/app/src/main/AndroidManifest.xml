@@ -100,7 +100,7 @@
         <meta-data
            android:name="com.google.firebase.messaging.default_notification_channel_id"
            android:value="high_importance_channel" />
-        <meta-data android:name="com.google.android.geo.API_KEY" android:value="AIzaSyAn6fh8krl1H-wflk6gHJ2aWoFEGAuaseI"/>
+        <meta-data android:name="com.google.android.geo.API_KEY" android:value="AIzaSyC0t7rU7N_NM5EJDsRAVpVYZrYWmUWwmPY"/>
     </application>
 </manifest>
 

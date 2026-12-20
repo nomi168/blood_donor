@@ -10,7 +10,11 @@ class ChatRequestScreen extends StatelessWidget {
 
   Future<void> _reject(
       ChatRequestController controller, ChatRequestModel chat) async {
-    await controller.deleteChatRequest(chat.senderEmail!);
+    try {
+      await controller.deleteChatRequest(chat.senderEmail ?? '');
+    } catch (_) {
+      return; // The controller has shown why
+    }
     controller.chatRequestList.remove(chat);
     controller.update();
   }
@@ -18,26 +22,32 @@ class ChatRequestScreen extends StatelessWidget {
   Future<void> _accept(
       ChatRequestController controller, ChatRequestModel chat) async {
     final DateTime now = DateTime.now();
-    final bool accepted = await controller.acceptChatRequest({
-      'id': '',
-      'taker_id': chat.receiverId,
-      'taker_number': chat.recipientNumber,
-      'taker_email': chat.recipientEmail,
-      'taker_image': chat.receiverImage,
-      'taker_name': chat.name,
-      'date': DateFormat('MM-dd-yyyy').format(now),
-      'time': DateFormat('h:mm a').format(now),
-      'donor_id': chat.senderId,
-      'donor_number': chat.senderNumber,
-      'donor_email': chat.senderEmail,
-      'donor_name': chat.senderName,
-      'donor_image': chat.image,
-    });
-    if (!accepted) return;
-    await controller.updateChatRequest(chat.recipientEmail!);
+    final bool accepted;
+    try {
+      accepted = await controller.acceptChatRequest({
+        'id': '',
+        'taker_id': chat.receiverId,
+        'taker_number': chat.recipientNumber,
+        'taker_email': chat.recipientEmail,
+        'taker_image': chat.receiverImage,
+        'taker_name': chat.name,
+        'date': DateFormat('MM-dd-yyyy').format(now),
+        'time': DateFormat('h:mm a').format(now),
+        'donor_id': chat.senderId,
+        'donor_number': chat.senderNumber,
+        'donor_email': chat.senderEmail,
+        'donor_name': chat.senderName,
+        'donor_image': chat.image,
+      });
+      // Also when they already had a chat, or it would stay here for ever
+      await controller.updateChatRequest(
+          chat.senderEmail ?? '', chat.recipientEmail ?? '');
+    } catch (_) {
+      return; // The controller has shown why
+    }
     controller.chatRequestList.remove(chat);
     controller.update();
-    AppSnack.success('You can now chat with ${chat.senderName}.');
+    if (accepted) AppSnack.success('You can now chat with ${chat.senderName}.');
   }
 
   @override
@@ -80,15 +90,13 @@ class ChatRequestScreen extends StatelessWidget {
                                 child: AppButton('Reject',
                                     compact: true,
                                     style: AppButtonStyle.soft,
-                                    onPressed: () =>
-                                        _reject(controller, chat)),
+                                    onPressed: () => _reject(controller, chat)),
                               ),
                               const SizedBox(width: 10),
                               Expanded(
                                 child: AppButton('Accept',
                                     compact: true,
-                                    onPressed: () =>
-                                        _accept(controller, chat)),
+                                    onPressed: () => _accept(controller, chat)),
                               ),
                             ]),
                           ]),
