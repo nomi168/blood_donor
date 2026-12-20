@@ -1,5 +1,6 @@
 // ignore_for_file: file_names
 
+import 'package:blood_donor/common/ui/feedback.dart';
 import 'dart:async';
 
 import 'package:blood_donor/core/constants.dart';
@@ -334,19 +335,7 @@ class BloodJourneyScreen extends StatelessWidget {
                             _showConfirmationDialog(
                                 context, payload, bloodController, donateModel);
                           } else {
-                            Get.snackbar(
-                              "Error",
-                              "The taker has not received it at your location yet",
-                              snackPosition: SnackPosition.TOP,
-                              snackStyle: SnackStyle.FLOATING,
-                              backgroundColor:
-                                  Colors.red.withValues(alpha: 0.9),
-                              colorText: Colors.white,
-                              margin: EdgeInsets.all(10),
-                              duration: Duration(seconds: 3),
-                              borderRadius: 8,
-                              icon: Icon(Icons.error, color: Colors.white),
-                            );
+                            AppSnack.error("The taker has not received it at your location yet.");
                           }
                         },
                         child: Container(

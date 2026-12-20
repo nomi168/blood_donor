@@ -13,8 +13,8 @@ class ForgotPasswordController extends GetxController {
   TextEditingController pass = TextEditingController();
   TextEditingController cpass = TextEditingController();
   bool isCheck = false;
-  bool obscureText = false;
-  bool obscureText1 = false;
+  bool obscureText = true;
+  bool obscureText1 = true;
   // TextEditingController otp = TextEditingController();
   // EmailOTP myauth = EmailOTP();
   // bool isClicked = false;

@@ -44,13 +44,9 @@ class RemotePostRequestDatasource {
       }
       payload['createdAt'] = FieldValue.serverTimestamp();
 
-      DocumentReference docRef =
-          await _firestore.collection('taker').add(payload);
-      String documentId = docRef.id;
-
-      await docRef.update({
-        'taker_id': documentId,
-      });
+      // One write, so a request can't be left behind without its taker_id
+      final DocumentReference docRef = _firestore.collection('taker').doc();
+      await docRef.set({...payload, 'taker_id': docRef.id});
       return true;
     } catch (error) {
       rethrow;

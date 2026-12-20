@@ -1,5 +1,6 @@
-import 'dart:io';
 
+import 'package:blood_donor/common/ui/feedback.dart';
+import 'package:blood_donor/core/theme/app_theme.dart';
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_easyloading/flutter_easyloading.dart';
@@ -35,41 +36,22 @@ void showloader(BuildContext context) {
   );
 }
 
-showLoader(message) {
+void showLoader(String message) {
+  EasyLoading.instance
+    ..loadingStyle = EasyLoadingStyle.custom
+    ..backgroundColor = AppColors.white
+    ..indicatorColor = AppColors.red
+    ..textColor = AppColors.ink
+    ..maskColor = AppColors.ink.withValues(alpha: .28)
+    ..radius = 24
+    ..contentPadding = const EdgeInsets.symmetric(horizontal: 28, vertical: 24);
+  final String text = message.replaceAll(RegExp(r'[.!\s]+$'), '');
   EasyLoading.show(
-      maskType: EasyLoadingMaskType.clear,
-      dismissOnTap: false,
-      indicator: Container(
-        //decoration: const BoxDecoration(color: Colors.white),
-        width: 250,
-        padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 0),
-        child: Row(
-          children: [
-            Platform.isAndroid
-                ? const SizedBox(
-                    height: 30,
-                    width: 30,
-                    child: CircularProgressIndicator(
-                      color: Colors.white,
-                      strokeWidth: 3,
-                    ),
-                  )
-                : const CupertinoActivityIndicator(
-                    color: Colors.white,
-                    radius: 15,
-                  ),
-            const SizedBox(
-              width: 20,
-            ),
-            Expanded(
-                child: Text(
-              "$message...",
-              style: const TextStyle(
-                  color: Colors.white, fontFamily: "Montserrat", fontSize: 16),
-            ))
-          ],
-        ),
-      ));
+    maskType: EasyLoadingMaskType.custom,
+    dismissOnTap: false,
+    indicator: DropLoader(
+        text.isEmpty ? 'Please wait' : text[0].toUpperCase() + text.substring(1)),
+  );
 }
 
 // void showLoader(String message) {

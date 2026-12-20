@@ -1,296 +1,125 @@
-// ignore_for_file: file_names
-
+import 'package:blood_donor/common/ui/ui.dart';
 import 'package:blood_donor/features/dashboard/menus/presentation/screens/Invite_screen.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'package:get/get.dart';
-import 'package:sizer/sizer.dart';
+import 'package:font_awesome_flutter/font_awesome_flutter.dart';
 import 'package:url_launcher/url_launcher.dart';
 
-class RefferalInvitationScreen extends StatefulWidget {
+const String _appLink =
+    'https://play.google.com/store/apps/details?id=com.pakistan.Ebloodpakistan&pcampaignid=web_share';
+
+class RefferalInvitationScreen extends StatelessWidget {
   const RefferalInvitationScreen({super.key});
 
-  @override
-  State<RefferalInvitationScreen> createState() =>
-      _RefferalInvitationScreenState();
-}
-
-class _RefferalInvitationScreenState extends State<RefferalInvitationScreen> {
-  String appLink =
-      'https://play.google.com/store/apps/details?id=com.pakistan.Ebloodpakistan&pcampaignid=web_share';
-
-  Future<void> _launchWhatsApp() async {
-    final whatsappUrl =
-        'https://wa.me/?text=Check%20out%20this%20app:%20$appLink';
-    if (await canLaunch(whatsappUrl)) {
-      await launch(whatsappUrl);
-    } else {
-      throw 'Could not launch WhatsApp';
+  Future<void> _open(String url) async {
+    bool opened = false;
+    try {
+      opened = await launchUrl(Uri.parse(url),
+          mode: LaunchMode.externalApplication);
+    } on PlatformException {
+      opened = false;
     }
-  }
-
-  Future<void> _launchEmail() async {
-    final emailUrl = 'mailto:?subject=Check%20out%20this%20app&body=$appLink';
-    if (await canLaunch(emailUrl)) {
-      await launch(emailUrl);
-    } else {
-      Get.snackbar(
-        "Error",
-        "Oops, please try again after few seconds",
-        snackPosition: SnackPosition.TOP,
-        snackStyle: SnackStyle.FLOATING,
-        backgroundColor: Colors.red.withValues(alpha: 0.9),
-        colorText: Colors.white,
-        margin: EdgeInsets.all(10),
-        duration: Duration(seconds: 3),
-        borderRadius: 8,
-        icon: Icon(Icons.error, color: Colors.white),
-      );
-      throw 'Could not launch email';
-    }
+    if (!opened) AppSnack.error('No app on this phone can open that.');
   }
 
   @override
   Widget build(BuildContext context) {
+    final String text =
+        Uri.encodeComponent('Check out this blood donation app: $_appLink');
     return Scaffold(
-      backgroundColor: Colors.white,
+      appBar: const AppTopBar('Invite friends'),
       body: SafeArea(
-          child: Column(
-        crossAxisAlignment: CrossAxisAlignment.center,
-        children: [
-          // Top Bar with back + title
-          Row(
-            children: [
-              IconButton(
-                icon: const Icon(
-                  Icons.arrow_back_ios_new,
-                  size: 26,
-                  color: Colors.black87,
-                ),
-                onPressed: () {
-                  Navigator.pop(context);
-                },
-              ),
-              Expanded(
-                child: Center(
-                  child: Text(
-                    'Referral Invitation',
-                    style: TextStyle(
-                      fontSize: 18.sp,
-                      fontWeight: FontWeight.bold,
-                      color: Colors.black87,
-                    ),
-                  ),
-                ),
-              ),
-              SizedBox(width: 48), // balance with back button
-            ],
-          ),
-
-          const SizedBox(height: 20),
-
-          // Image Banner
-          ClipRRect(
-            borderRadius: BorderRadius.circular(16),
-            child: Image.asset(
-              'images/image1.jpeg',
-              fit: BoxFit.cover,
-              height: 250,
-              width: double.infinity,
-            ),
-          ),
-
-          const SizedBox(height: 20),
-
-          // App Link Card
-          Container(
-            margin: const EdgeInsets.symmetric(horizontal: 20),
-            padding: const EdgeInsets.all(12),
-            decoration: BoxDecoration(
-              color: Colors.white,
-              borderRadius: BorderRadius.circular(12),
-              boxShadow: [
-                BoxShadow(
-                  color: Colors.black12,
-                  blurRadius: 8,
-                  offset: Offset(0, 3),
-                ),
-              ],
-            ),
-            child: TextField(
-              controller: TextEditingController(text: appLink),
-              readOnly: true,
-              decoration: InputDecoration(
-                border: InputBorder.none,
-                labelText: 'App Link',
-                suffixIcon: IconButton(
-                  icon: const Icon(Icons.copy, color: Colors.blue),
-                  onPressed: () {
-                    Clipboard.setData(ClipboardData(text: appLink));
-                    ScaffoldMessenger.of(context).showSnackBar(
-                      SnackBar(
-                        backgroundColor: Colors.green,
-                        content: Text('App link copied to clipboard!',
-                            style: TextStyle(color: Colors.white)),
-                      ),
-                    );
-                  },
-                ),
-              ),
-            ),
-          ),
-
-          const SizedBox(height: 30),
-
-          // Share Buttons
-          Row(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              InkWell(
+        child: ListView(
+          padding: const EdgeInsets.fromLTRB(20, 8, 20, 24),
+          children: [
+            const Reveal(child: _SharedDrop()),
+            const SizedBox(height: 26),
+            Text('Bring one more donor',
+                textAlign: TextAlign.center,
+                style: AppText.display.copyWith(fontSize: 28)),
+            const SizedBox(height: 10),
+            Text('Every new donor is one more chance for a patient.',
+                textAlign: TextAlign.center,
+                style: AppText.body.copyWith(color: AppColors.inkSoft)),
+            const SizedBox(height: 28),
+            MenuRow(
+                icon: Icons.contacts_outlined,
+                title: 'Choose from contacts',
+                subtitle: 'Send an SMS',
+                onTap: () => openPage(context, const InviteScreen())),
+            MenuRow(
+                icon: FontAwesomeIcons.whatsapp,
+                title: 'WhatsApp',
+                onTap: () => _open('https://wa.me/?text=$text')),
+            MenuRow(
+                icon: Icons.mail_outline_rounded,
+                title: 'Email',
+                onTap: () => _open(
+                    'mailto:?subject=${Uri.encodeComponent('E Blood app')}&body=$text')),
+            MenuRow(
+                icon: Icons.link_rounded,
+                title: 'Copy the app link',
+                trailing: const Icon(Icons.copy_rounded,
+                    size: 20, color: AppColors.red),
                 onTap: () {
-                  Navigator.push(
-                      context,
-                      PageRouteBuilder(
-                        pageBuilder: (_, __, ___) => const InviteScreen(),
-                        transitionsBuilder: (_, animation, __, child) {
-                          return SlideTransition(
-                            position: Tween(
-                                    begin: const Offset(1, 0), end: Offset.zero)
-                                .animate(CurvedAnimation(
-                                    parent: animation,
-                                    curve: Curves.easeInOutQuart)),
-                            child: child,
-                          );
-                        },
-                      ));
-                },
-                borderRadius: BorderRadius.circular(12),
-                child: Container(
-                  padding: const EdgeInsets.all(14),
-                  decoration: BoxDecoration(
-                    borderRadius: BorderRadius.circular(12),
-                    color: Colors.white,
-                    boxShadow: [
-                      BoxShadow(
-                        color: Colors.black12,
-                        blurRadius: 6,
-                        offset: Offset(0, 2),
-                      )
-                    ],
-                  ),
-                  child: Column(
-                    children: [
-                      CircleAvatar(
-                        radius: 28,
-                        backgroundColor: Colors.orange.withValues(alpha: .1),
-                        child: Image.network(
-                          'https://static.vecteezy.com/system/resources/previews/053/687/866/non_2x/invitation-letter-icon-concept-of-receiving-important-message-or-notification-free-vector.jpg',
-                          height: 34,
-                          width: 34,
-                        ),
-                      ),
-                      const SizedBox(height: 8),
-                      Text(
-                        'Invite',
-                        style: TextStyle(
-                          fontSize: 14.sp,
-                          fontWeight: FontWeight.w600,
-                          color: Colors.orange.shade700,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-              SizedBox(
-                width: 30,
-              ),
-              // WhatsApp Button
-              InkWell(
-                onTap: _launchWhatsApp,
-                borderRadius: BorderRadius.circular(12),
-                child: Container(
-                  padding: const EdgeInsets.all(14),
-                  decoration: BoxDecoration(
-                    borderRadius: BorderRadius.circular(12),
-                    color: Colors.white,
-                    boxShadow: [
-                      BoxShadow(
-                        color: Colors.black12,
-                        blurRadius: 6,
-                        offset: Offset(0, 2),
-                      )
-                    ],
-                  ),
-                  child: Column(
-                    children: [
-                      CircleAvatar(
-                        radius: 28,
-                        backgroundColor: Colors.green.withValues(alpha: .1),
-                        child: Image.network(
-                          'https://cdn-icons-png.freepik.com/256/15707/15707917.png',
-                          height: 34,
-                          width: 34,
-                        ),
-                      ),
-                      const SizedBox(height: 8),
-                      Text(
-                        'WhatsApp',
-                        style: TextStyle(
-                          fontSize: 14.sp,
-                          fontWeight: FontWeight.w600,
-                          color: Colors.green.shade700,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              ),
+                  Clipboard.setData(const ClipboardData(text: _appLink));
+                  AppSnack.success('The app link has been copied.');
+                }),
+          ],
+        ),
+      ),
+    );
+  }
+}
 
-              const SizedBox(width: 30),
+/// One drop in the middle, smaller ones it has reached around it.
+class _SharedDrop extends StatelessWidget {
+  const _SharedDrop();
 
-              // Email Button
-              InkWell(
-                onTap: _launchEmail,
-                borderRadius: BorderRadius.circular(12),
-                child: Container(
-                  padding: const EdgeInsets.all(14),
-                  decoration: BoxDecoration(
-                    borderRadius: BorderRadius.circular(12),
-                    color: Colors.white,
-                    boxShadow: [
-                      BoxShadow(
-                        color: Colors.black12,
-                        blurRadius: 6,
-                        offset: Offset(0, 2),
-                      )
-                    ],
-                  ),
-                  child: Column(
-                    children: [
-                      CircleAvatar(
-                        radius: 28,
-                        backgroundColor: Colors.blue.withValues(alpha: .1),
-                        child: const Icon(Icons.email,
-                            size: 30, color: Colors.blue),
-                      ),
-                      const SizedBox(height: 8),
-                      Text(
-                        'Email',
-                        style: TextStyle(
-                          fontSize: 14.sp,
-                          fontWeight: FontWeight.w600,
-                          color: Colors.blue,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-            ],
+  @override
+  Widget build(BuildContext context) {
+    Widget person(Alignment at, double size, Color color, IconData icon) =>
+        Align(
+          alignment: at,
+          child: Container(
+            width: size,
+            height: size,
+            decoration:
+                BoxDecoration(color: color, borderRadius: dropRadius(size / 2)),
+            child: Icon(icon,
+                size: size * .46,
+                color: color == AppColors.red
+                    ? AppColors.white
+                    : AppColors.red),
           ),
-        ],
-      )),
+        );
+    return ExcludeSemantics(
+      child: SizedBox(
+        height: 210,
+        child: Stack(children: [
+          Align(
+            child: RippleRings(
+              spread: 46,
+              child: Container(
+                width: 96,
+                height: 96,
+                decoration: BoxDecoration(
+                    color: AppColors.red, borderRadius: dropRadius(48)),
+                child: const Icon(Icons.favorite_rounded,
+                    color: AppColors.white, size: 42),
+              ),
+            ),
+          ),
+          person(const Alignment(-.86, -.7), 54, AppColors.blushStrong,
+              Icons.person_rounded),
+          person(const Alignment(.9, -.45), 44, AppColors.red,
+              Icons.person_rounded),
+          person(const Alignment(-.72, .9), 42, AppColors.red,
+              Icons.person_rounded),
+          person(const Alignment(.74, .95), 56, AppColors.blushStrong,
+              Icons.person_rounded),
+        ]),
+      ),
     );
   }
 }

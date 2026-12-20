@@ -1,3 +1,4 @@
+import 'package:blood_donor/common/ui/feedback.dart';
 import 'package:blood_donor/core/constants.dart';
 import 'package:email_otp/email_otp.dart';
 import 'package:flutter/material.dart';
@@ -42,32 +43,10 @@ class OtpController extends GetxController {
           otpLength: 4,
           otpType: OTPType.numeric);
       if (await EmailOTP.sendOTP(email: email.text.trim()) == true) {
-        Get.snackbar(
-          "Success",
-          "OTP has been sent",
-          snackPosition: SnackPosition.TOP,
-          snackStyle: SnackStyle.FLOATING,
-          backgroundColor: Colors.green.withValues(alpha: 0.9),
-          colorText: Colors.white,
-          margin: EdgeInsets.all(10),
-          duration: Duration(seconds: 3),
-          borderRadius: 8,
-          icon: Icon(Icons.check_circle, color: Colors.white),
-        );
+        AppSnack.success("OTP has been sent.");
       }
     } catch (e) {
-      Get.snackbar(
-        "Error",
-        "Oops, OTP send failed",
-        snackPosition: SnackPosition.TOP,
-        snackStyle: SnackStyle.FLOATING,
-        backgroundColor: Colors.red.withValues(alpha: 0.9),
-        colorText: Colors.white,
-        margin: EdgeInsets.all(10),
-        duration: Duration(seconds: 3),
-        borderRadius: 8,
-        icon: Icon(Icons.error, color: Colors.white),
-      );
+      AppSnack.error("Oops, OTP send failed.");
     } finally {
       await EasyLoading.dismiss();
     }

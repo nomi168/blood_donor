@@ -1,15 +1,13 @@
+import 'package:blood_donor/common/ui/feedback.dart';
 import 'dart:convert';
 
-import 'package:blood_donor/common/widgets/custon_snakbar.dart';
 import 'package:blood_donor/core/utils/console_logs.dart';
+import 'package:blood_donor/core/utils/donation_cooldown.dart';
 import 'package:blood_donor/features/auth/presentation/controllers/user_controller.dart';
 import 'package:blood_donor/features/dashboard/feeds/data/models/chat_request_model.dart';
 import 'package:blood_donor/features/dashboard/feeds/data/models/feed_taker_model.dart';
-import 'package:blood_donor/main.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
-import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'package:get/get.dart';
 import 'package:googleapis_auth/auth_io.dart' as auth;
 import 'package:http/http.dart' as http;
 
@@ -61,35 +59,13 @@ class RemoteFeedDatasource {
           .get();
 
       if (senderSnapshot.docs.isNotEmpty) {
-        Get.snackbar(
-          "Error",
-          "Already Send Chat Request to ${payload['recipientEmail']}",
-          snackPosition: SnackPosition.TOP,
-          snackStyle: SnackStyle.FLOATING,
-          backgroundColor: Colors.red.withValues(alpha: 0.9),
-          colorText: Colors.white,
-          margin: EdgeInsets.all(10),
-          duration: Duration(seconds: 3),
-          borderRadius: 8,
-          icon: Icon(Icons.error, color: Colors.white),
-        );
+        AppSnack.error("Already Send Chat Request to ${payload['recipientEmail']}");
 
         return false;
       }
 
       await _firestore.collection('chat_request').add(payload);
-      Get.snackbar(
-        "Success",
-        "sending chat request is successfully",
-        snackPosition: SnackPosition.TOP,
-        snackStyle: SnackStyle.FLOATING,
-        backgroundColor: Colors.green.withValues(alpha: 0.9),
-        colorText: Colors.white,
-        margin: EdgeInsets.all(10),
-        duration: Duration(seconds: 3),
-        borderRadius: 8,
-        icon: Icon(Icons.check_circle, color: Colors.white),
-      );
+      AppSnack.success("Sending chat request is successfully.");
 
       return true;
     } catch (error) {
@@ -186,9 +162,8 @@ class RemoteFeedDatasource {
           .get();
 
       if (querySnapshot.docs.isNotEmpty) {
-        DocumentSnapshot userDoc = querySnapshot.docs.first;
-        bool status = userDoc['status'];
-        return status;
+        return isInDonationCooldown(
+            querySnapshot.docs.first.data() as Map<String, dynamic>);
       } else {
         // showCustomSnackBar(navigatorKey.currentContext!,
         //     message: 'User not found with email: $email');
@@ -339,33 +314,11 @@ class RemoteFeedDatasource {
           .get();
 
       if (querySnapshot.docs.isNotEmpty) {
-        Get.snackbar(
-          "Error",
-          "This person is already in chat",
-          snackPosition: SnackPosition.TOP,
-          snackStyle: SnackStyle.FLOATING,
-          backgroundColor: Colors.red.withValues(alpha: 0.9),
-          colorText: Colors.white,
-          margin: EdgeInsets.all(10),
-          duration: Duration(seconds: 3),
-          borderRadius: 8,
-          icon: Icon(Icons.error, color: Colors.white),
-        );
+        AppSnack.error("This person is already in chat.");
 
         return false;
       } else if (querySnapshot1.docs.isNotEmpty) {
-        Get.snackbar(
-          "Error",
-          "This person is already in chat",
-          snackPosition: SnackPosition.TOP,
-          snackStyle: SnackStyle.FLOATING,
-          backgroundColor: Colors.red.withValues(alpha: 0.9),
-          colorText: Colors.white,
-          margin: EdgeInsets.all(10),
-          duration: Duration(seconds: 3),
-          borderRadius: 8,
-          icon: Icon(Icons.error, color: Colors.white),
-        );
+        AppSnack.error("This person is already in chat.");
         return false;
       } else {
         // If senderEmail does not exist, send chat request
@@ -376,8 +329,6 @@ class RemoteFeedDatasource {
         await docRef.update({
           'id': documentId,
         });
-        showCustomSnackBar(navigatorKey.currentContext!,
-            message: 'Chat Accept of ${payload['accepteremail']}');
         aceeptingNotification(payload['donor_email']);
 
         // // Call function to send request (not sure about this function)

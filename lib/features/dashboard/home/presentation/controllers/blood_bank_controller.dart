@@ -1,6 +1,8 @@
 import 'dart:convert';
 
+import 'package:blood_donor/common/ui/ui.dart';
 import 'package:blood_donor/core/constants.dart';
+import 'package:blood_donor/features/dashboard/widgets/map_page.dart';
 import 'package:blood_donor/core/utils/api_response.dart';
 import 'package:blood_donor/features/dashboard/home/data/models/blood_bank_model.dart';
 import 'package:blood_donor/features/dashboard/home/domain/home_repository.dart';
@@ -63,6 +65,16 @@ class BloodBankController extends GetxController {
   Future<void> showLocationPopup(
       BuildContext context, String bloodLocation) async {
     showLoader('opening map...');
+    try {
+      await _openRoute(context, bloodLocation);
+    } catch (e) {
+      Helper.handleError(e, 'The route to this blood bank could not be found.');
+    } finally {
+      await EasyLoading.dismiss();
+    }
+  }
+
+  Future<void> _openRoute(BuildContext context, String bloodLocation) async {
     Completer<GoogleMapController> _controller = Completer();
     LatLng bloodLatLng = await convertAddressToLatLng(bloodLocation);
 
@@ -81,7 +93,7 @@ class BloodBankController extends GetxController {
 
     // ✅ Get route for drawing polyline
     PolylineResult result = await polylinePoints.getRouteBetweenCoordinates(
-      googleApiKey: "AIzaSyAn6fh8krl1H-wflk6gHJ2aWoFEGAuaseI",
+      googleApiKey: "AIzaSyC0t7rU7N_NM5EJDsRAVpVYZrYWmUWwmPY",
       request: PolylineRequest(
         origin: PointLatLng(donorLatLng.latitude, donorLatLng.longitude),
         destination: PointLatLng(bloodLatLng.latitude, bloodLatLng.longitude),
@@ -108,8 +120,8 @@ class BloodBankController extends GetxController {
       Marker(
         markerId: const MarkerId("donor"),
         position: donorLatLng,
-        infoWindow: const InfoWindow(title: "Donor Location"),
-        icon: BitmapDescriptor.defaultMarkerWithHue(BitmapDescriptor.hueBlue),
+        infoWindow: const InfoWindow(title: "You"),
+        icon: BitmapDescriptor.defaultMarkerWithHue(BitmapDescriptor.hueRose),
       ),
       Marker(
         markerId: const MarkerId("blood_bank"),
@@ -122,108 +134,34 @@ class BloodBankController extends GetxController {
     Set<Polyline> polylines = {
       Polyline(
         polylineId: const PolylineId("route"),
-        color: Colors.blue,
+        color: AppColors.red,
         width: 5,
         points: polylineCoordinates,
       ),
     };
 
-    showDialog(
-      context: context,
-      builder: (ctx) {
-        EasyLoading.dismiss();
-        return Dialog(
-          shape:
-              RoundedRectangleBorder(borderRadius: BorderRadius.circular(15)),
-          child: SizedBox(
-            height: MediaQuery.of(context).size.height * 0.75,
-            child: Column(
-              children: [
-                // Header
-                Container(
-                  padding: const EdgeInsets.all(12),
-                  decoration: const BoxDecoration(
-                    color: Colors.blue,
-                    borderRadius:
-                        BorderRadius.vertical(top: Radius.circular(15)),
-                  ),
-                  child: Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                    children: [
-                      // ✅ Back button to close popup
-                      GestureDetector(
-                        onTap: () => Navigator.of(context).pop(),
-                        child: const Icon(
-                          CupertinoIcons.back,
-                          color: Colors.white,
-                          size: 24,
-                        ),
-                      ),
-
-                      const Text(
-                        "Donor → Blood Bank",
-                        style: TextStyle(
-                          color: Colors.white,
-                          fontSize: 18,
-                          fontWeight: FontWeight.w600,
-                        ),
-                      ),
-
-                      const Icon(
-                        CupertinoIcons.location,
-                        color: Colors.white,
-                        size: 22,
-                      ),
-                    ],
-                  ),
-                ),
-
-                if (distanceText.isNotEmpty && durationText.isNotEmpty)
-                  Container(
-                    padding: const EdgeInsets.all(12),
-                    color: Colors.grey.shade100,
-                    child: Column(
-                      mainAxisAlignment: MainAxisAlignment.spaceAround,
-                      children: [
-                        Row(
-                          children: [
-                            const Icon(Icons.social_distance,
-                                color: Colors.blue),
-                            const SizedBox(width: 6),
-                            Text("Distance: $distanceText"),
-                          ],
-                        ),
-                        Row(
-                          children: [
-                            const Icon(Icons.timer, color: Colors.red),
-                            const SizedBox(width: 6),
-                            Text("Time: $durationText"),
-                          ],
-                        ),
-                      ],
-                    ),
-                  ),
-
-                Expanded(
-                  child: GoogleMap(
-                    initialCameraPosition: CameraPosition(
-                      target: donorLatLng,
-                      zoom: 13,
-                    ),
-                    markers: markers,
-                    polylines: polylines,
-                    onMapCreated: (GoogleMapController controller) {
-                      _controller.complete(controller);
-                    },
-                    myLocationEnabled: true,
-                    myLocationButtonEnabled: true,
-                  ),
-                ),
-              ],
-            ),
-          ),
-        );
-      },
+    if (!context.mounted) return;
+    openPage(
+      context,
+      MapPage(
+        mapShare: .7,
+        map: AppMap(
+          initialCameraPosition: CameraPosition(target: donorLatLng, zoom: 13),
+          markers: markers,
+          polylines: polylines,
+          myLocationEnabled: true,
+          onMapCreated: _controller.complete,
+        ),
+        children: [
+          Text(durationText.isEmpty ? 'Route to the blood bank' : durationText,
+              style: AppText.display),
+          if (distanceText.isNotEmpty)
+            Text('$distanceText by road',
+                style: AppText.body.copyWith(color: AppColors.inkSoft)),
+          const SizedBox(height: 10),
+          DetailRow('Address', bloodLocation),
+        ],
+      ),
     );
   }
 

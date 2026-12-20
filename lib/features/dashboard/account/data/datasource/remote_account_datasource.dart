@@ -1,6 +1,7 @@
 import 'dart:io';
 
 import 'package:blood_donor/core/utils/console_logs.dart';
+import 'package:blood_donor/core/utils/donation_cooldown.dart';
 import 'package:blood_donor/features/auth/data/models/user_model.dart';
 import 'package:blood_donor/features/auth/presentation/controllers/user_controller.dart';
 import 'package:blood_donor/features/dashboard/account/data/models/history_model.dart';
@@ -24,9 +25,8 @@ class RemoteAccountDatasource {
           .get();
 
       if (querySnapshot.docs.isNotEmpty) {
-        DocumentSnapshot userDoc = querySnapshot.docs.first;
-
-        return userDoc['status'];
+        return isInDonationCooldown(
+            querySnapshot.docs.first.data() as Map<String, dynamic>);
       } else if (querySnapshot.docs.isEmpty) {
         return false;
       } else {
@@ -50,7 +50,7 @@ class RemoteAccountDatasource {
         Timestamp createdAt = userDoc['createdAt'];
         DateTime createdAtDateTime = createdAt.toDate();
 
-        return createdAtDateTime.add(Duration(days: 90));
+        return createdAtDateTime.add(donationCooldown);
       } else {
         return null;
       }

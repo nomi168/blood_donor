@@ -21,7 +21,7 @@ void onInit() {
     isLoading = true;
     privacy_policy = '';
 
-    privacy_policy = (await getPrivacyPolicy())!;
+    privacy_policy = await getPrivacyPolicy() ?? '';
     isLoading = false;
     update();
   }

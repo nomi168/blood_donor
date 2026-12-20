@@ -2,6 +2,7 @@
 
 import 'dart:developer';
 
+import 'package:blood_donor/core/theme/app_theme.dart';
 import 'package:blood_donor/core/utils/console_logs.dart';
 import 'package:blood_donor/core/utils/services/notification_storage.dart';
 import 'package:blood_donor/features/auth/presentation/controllers/user_controller.dart';
@@ -191,6 +192,8 @@ class MyApp extends StatelessWidget {
         return GetMaterialApp(
             navigatorKey: navigatorKey,
             debugShowCheckedModeBanner: false,
+            theme: buildAppTheme(),
+            defaultTransition: Transition.native,
             home: child,
             // home: userUid != null ? const MainSplash() : SplashScreen(),
             builder: EasyLoading.init());

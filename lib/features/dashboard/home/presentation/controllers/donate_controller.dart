@@ -1,3 +1,4 @@
+import 'package:blood_donor/core/theme/app_theme.dart';
 import 'dart:async';
 import 'dart:convert';
 
@@ -70,8 +71,8 @@ class DonateBloodController extends GetxController {
         circleId: const CircleId('CurrentLocationCircle'),
         center: LatLng(position.latitude, position.longitude),
         radius: 120.0,
-        fillColor: Colors.blue.withValues(alpha: 0.3),
-        strokeColor: Colors.blue,
+        fillColor: AppColors.ink.withValues(alpha: 0.3),
+        strokeColor: AppColors.ink,
         strokeWidth: 10,
       ));
 
@@ -154,7 +155,7 @@ class DonateBloodController extends GetxController {
             // Add polyline following the road
             polylines.add(Polyline(
               polylineId: const PolylineId('Path'),
-              color: Colors.blue.shade500,
+              color: AppColors.red,
               width: 5,
               points: polylineCoordinates,
             ));
@@ -164,16 +165,16 @@ class DonateBloodController extends GetxController {
               circleId: const CircleId('CurrentLocationCircle'),
               center: fromLatLng,
               radius: 120.0,
-              fillColor: Colors.blue.withValues(alpha: 0.3),
-              strokeColor: Colors.blue,
+              fillColor: AppColors.ink.withValues(alpha: 0.3),
+              strokeColor: AppColors.ink,
               strokeWidth: 10,
             ));
             circles.add(Circle(
               circleId: const CircleId('DestinationCircle'),
               center: toLatLng,
               radius: 120.0,
-              fillColor: Colors.green.withValues(alpha: 0.3),
-              strokeColor: Colors.green,
+              fillColor: AppColors.red.withValues(alpha: 0.3),
+              strokeColor: AppColors.red,
               strokeWidth: 10,
             ));
 

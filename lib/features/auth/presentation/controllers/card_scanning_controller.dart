@@ -1,3 +1,4 @@
+import 'package:blood_donor/common/ui/ui.dart';
 import 'package:blood_donor/core/constants.dart';
 import 'package:blood_donor/core/utils/api_response.dart';
 import 'package:blood_donor/features/auth/domain/auth_repository.dart';
@@ -58,47 +59,19 @@ class CardScanningController extends GetxController {
   void showNotEligibleDialog({
     required String userType,
   }) {
-    Get.defaultDialog(
-      title: "Not Eligible",
-      titleStyle: const TextStyle(
-        fontSize: 20,
-        fontWeight: FontWeight.bold,
-      ),
-      content: Column(
-        children: [
-          const Icon(
-            Icons.warning_amber_rounded,
-            color: Colors.red,
-            size: 60,
-          ),
-          const SizedBox(height: 15),
-          Text(
-            userType == "donor"
-                ? "You are not eligible to donate blood"
-                : "You are not eligible to take blood",
-            textAlign: TextAlign.center,
-            style: const TextStyle(
-              fontSize: 16,
-              height: 1.4,
-            ),
-          ),
+    Get.dialog(
+      AppDialog(
+        icon: Icons.event_busy_rounded,
+        title: 'Not eligible yet',
+        message: userType == 'donor'
+            ? 'You need to be at least 18 to donate blood.'
+            : 'You need to be at least 18 to request blood.',
+        actions: [
+          AppButton('OK', onPressed: () {
+            Get.back();
+            Get.back();
+          }),
         ],
-      ),
-      confirm: ElevatedButton(
-        style: ElevatedButton.styleFrom(
-          backgroundColor: Colors.red,
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(8),
-          ),
-        ),
-        onPressed: () {
-          Get.back();
-          Get.back();
-        },
-        child: const Text(
-          "OK",
-          style: TextStyle(color: Colors.white),
-        ),
       ),
       barrierDismissible: false,
     );

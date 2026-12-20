@@ -1,7 +1,10 @@
 import 'dart:io';
+
+import 'package:blood_donor/common/ui/ui.dart';
 import 'package:camera/camera.dart';
 import 'package:flutter/material.dart';
 
+/// Camera for the profile photo, framed by a drop the face has to fill.
 class FaceScanCamera extends StatefulWidget {
   const FaceScanCamera({super.key});
 
@@ -10,221 +13,184 @@ class FaceScanCamera extends StatefulWidget {
 }
 
 class _FaceScanCameraState extends State<FaceScanCamera>
-    with SingleTickerProviderStateMixin {
+    with SingleTickerProviderStateMixin, LoopingAnimation {
   CameraController? controller;
-  late AnimationController animationController;
-
-  List<CameraDescription> cameras = [];
   bool isFrontCamera = true;
   bool isFlashOn = false;
+  bool _taking = false;
+
+  @override
+  Duration get loopDuration => const Duration(milliseconds: 3200);
 
   @override
   void initState() {
     super.initState();
     initCamera();
-
-    animationController = AnimationController(
-      vsync: this,
-      duration: const Duration(seconds: 2),
-    )..repeat(reverse: true);
   }
 
   Future<void> initCamera() async {
-    cameras = await availableCameras();
-
-    final selectedCamera = cameras.firstWhere(
+    final List<CameraDescription> cameras = await availableCameras();
+    if (cameras.isEmpty) return;
+    final CameraDescription selected = cameras.firstWhere(
       (camera) =>
           camera.lensDirection ==
           (isFrontCamera
               ? CameraLensDirection.front
               : CameraLensDirection.back),
+      orElse: () => cameras.first,
     );
-
-    controller = CameraController(
-      selectedCamera,
-      ResolutionPreset.medium,
-      enableAudio: false,
-    );
-
-    await controller!.initialize();
-    setState(() {});
+    final CameraController next = CameraController(
+        selected, ResolutionPreset.medium,
+        enableAudio: false);
+    controller = next;
+    await next.initialize();
+    if (mounted) setState(() {});
   }
 
   Future<void> switchCamera() async {
-    isFrontCamera = !isFrontCamera;
-
-    await controller?.dispose();
-    controller = null;
-
+    final CameraController? old = controller;
+    setState(() {
+      isFrontCamera = !isFrontCamera;
+      isFlashOn = false;
+      controller = null;
+    });
+    await old?.dispose();
     await initCamera();
   }
 
   Future<void> toggleFlash() async {
     if (controller == null) return;
-
     isFlashOn = !isFlashOn;
-
-    await controller!.setFlashMode(
-      isFlashOn ? FlashMode.torch : FlashMode.off,
-    );
-
+    await controller!.setFlashMode(isFlashOn ? FlashMode.torch : FlashMode.off);
     setState(() {});
+  }
+
+  Future<void> _takePhoto() async {
+    if (_taking || controller == null) return;
+    _taking = true;
+    try {
+      final XFile file = await controller!.takePicture();
+      if (mounted) Navigator.pop(context, File(file.path));
+    } finally {
+      _taking = false;
+    }
   }
 
   @override
   void dispose() {
     controller?.dispose();
-    animationController.dispose();
     super.dispose();
   }
 
   @override
   Widget build(BuildContext context) {
-    if (controller == null || !controller!.value.isInitialized) {
-      return const Scaffold(
-        backgroundColor: Colors.black,
-        body: Center(child: CircularProgressIndicator()),
-      );
-    }
-
+    final bool ready = controller?.value.isInitialized ?? false;
     return Scaffold(
-      backgroundColor: Colors.black,
-      body: Stack(
-        children: [
-        
-          CameraPreview(controller!),
-
-          
-          Positioned(
-            top: 40,
-            left: 0,
-            right: 0,
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 20),
-              child: Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  /// Flash
-                  IconButton(
-                    onPressed: toggleFlash,
-                    icon: Icon(
-                      isFlashOn ? Icons.flash_on : Icons.flash_off,
-                      color: Colors.white,
-                      size: 28,
-                    ),
-                  ),
-
-                  /// Switch camera
-                  IconButton(
-                    onPressed: switchCamera,
-                    icon: const Icon(
-                      Icons.cameraswitch,
-                      color: Colors.white,
-                      size: 28,
-                    ),
-                  ),
-                ],
+      body: Stack(fit: StackFit.expand, children: [
+        if (ready)
+          ClipRect(
+            child: FittedBox(
+              fit: BoxFit.cover,
+              child: SizedBox(
+                width: controller!.value.previewSize!.height,
+                height: controller!.value.previewSize!.width,
+                child: CameraPreview(controller!),
               ),
             ),
           ),
-
-          /// Face frame
-          Center(
-            child: Container(
-              width: 260,
-              height: 320,
-              decoration: BoxDecoration(
-                borderRadius: BorderRadius.circular(18),
-                border: Border.all(
-                  color: Colors.greenAccent,
-                  width: 3,
-                ),
-              ),
-            ),
-          ),
-
-          /// Scanner line
-          AnimatedBuilder(
-            animation: animationController,
-            builder: (context, child) {
-              return Positioned(
-                top: 150 + (260 * animationController.value),
-                left: 50,
-                right: 50,
+        IgnorePointer(child: CustomPaint(painter: FaceFramePainter(loop))),
+        SafeArea(
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(20, 10, 20, 24),
+            child: Column(children: [
+              Row(children: [
+                DropIcon(Icons.close_rounded,
+                    tooltip: 'Close', onTap: () => Navigator.pop(context)),
+                const Spacer(),
+                DropIcon(
+                    isFlashOn
+                        ? Icons.flash_on_rounded
+                        : Icons.flash_off_rounded,
+                    tooltip: 'Flash',
+                    filled: isFlashOn,
+                    onTap: toggleFlash),
+                const SizedBox(width: 10),
+                DropIcon(Icons.cameraswitch_outlined,
+                    tooltip: 'Switch camera', onTap: switchCamera),
+              ]),
+              const Spacer(),
+              Text(ready ? 'Fit your face inside the drop' : 'Starting camera',
+                  textAlign: TextAlign.center, style: AppText.title),
+              const SizedBox(height: 6),
+              const Text('Look straight ahead and remove sunglasses.',
+                  textAlign: TextAlign.center, style: AppText.caption),
+              const SizedBox(height: 20),
+              Pressable(
+                semanticLabel: 'Take photo',
+                onTap: ready ? _takePhoto : null,
                 child: Container(
-                  height: 2,
+                  width: 80,
+                  height: 80,
+                  padding: const EdgeInsets.all(5),
                   decoration: BoxDecoration(
-                    color: Colors.greenAccent,
-                    boxShadow: [
-                      BoxShadow(
-                        color: Colors.greenAccent.withValues(alpha: .8),
-                        blurRadius: 10,
-                      )
-                    ],
+                    borderRadius: dropRadius(40),
+                    border: Border.all(color: AppColors.red, width: 3),
+                  ),
+                  child: DecoratedBox(
+                    decoration: BoxDecoration(
+                        color: ready ? AppColors.red : AppColors.blushStrong,
+                        borderRadius: dropRadius(34)),
+                    child: const Icon(Icons.photo_camera_rounded,
+                        color: AppColors.white, size: 30),
                   ),
                 ),
-              );
-            },
-          ),
-
-          /// Animated dots
-          Positioned(
-            bottom: 160,
-            left: 0,
-            right: 0,
-            child: AnimatedDots(animation: animationController),
-          ),
-
-          /// Capture button
-          Align(
-            alignment: Alignment.bottomCenter,
-            child: Padding(
-              padding: const EdgeInsets.only(bottom: 30),
-              child: FloatingActionButton(
-                backgroundColor: Colors.green,
-                child: const Icon(Icons.camera_alt),
-                onPressed: () async {
-                  final file = await controller!.takePicture();
-                  Navigator.pop(context, File(file.path));
-                },
               ),
-            ),
+            ]),
           ),
-        ],
-      ),
+        ),
+      ]),
     );
   }
 }
 
-class AnimatedDots extends StatelessWidget {
-  final AnimationController animation;
-
-  const AnimatedDots({super.key, required this.animation});
+/// White everywhere except a drop-shaped window, with a line moving over it.
+class FaceFramePainter extends CustomPainter {
+  final Animation<double> progress;
+  FaceFramePainter(this.progress) : super(repaint: progress);
 
   @override
-  Widget build(BuildContext context) {
-    return AnimatedBuilder(
-      animation: animation,
-      builder: (context, child) {
-        int activeDot = (animation.value * 3).floor();
-
-        return Row(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: List.generate(3, (index) {
-            return Container(
-              margin: const EdgeInsets.symmetric(horizontal: 6),
-              width: index == activeDot ? 14 : 8,
-              height: index == activeDot ? 14 : 8,
-              decoration: BoxDecoration(
-                color: Colors.greenAccent.withValues(
-                  alpha: index == activeDot ? 1 : 0.4,
-                ),
-                shape: BoxShape.circle,
-              ),
-            );
-          }),
-        );
-      },
+  void paint(Canvas canvas, Size size) {
+    final double height = size.height * .52;
+    final double width = (height * .78).clamp(0, size.width * .86).toDouble();
+    final Rect frame = Rect.fromLTWH(
+        (size.width - width) / 2, size.height * .11, width, height);
+    final Path drop = bloodDropPath(frame.size).shift(frame.topLeft);
+    canvas.drawPath(
+      Path.combine(PathOperation.difference,
+          Path()..addRect(Offset.zero & size), drop),
+      Paint()..color = AppColors.white,
     );
+    canvas.save();
+    canvas.clipPath(drop);
+    final double t = 1 - (progress.value * 2 - 1).abs();
+    final double y = frame.top + frame.height * t;
+    canvas.drawRect(Rect.fromLTWH(frame.left, y - 22, frame.width, 44),
+        Paint()..color = AppColors.red.withValues(alpha: .14));
+    canvas.drawLine(
+        Offset(frame.left, y),
+        Offset(frame.right, y),
+        Paint()
+          ..strokeWidth = 2
+          ..color = AppColors.red);
+    canvas.restore();
+    canvas.drawPath(
+        drop,
+        Paint()
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = 4
+          ..color = AppColors.red);
   }
+
+  @override
+  bool shouldRepaint(FaceFramePainter oldDelegate) => false;
 }

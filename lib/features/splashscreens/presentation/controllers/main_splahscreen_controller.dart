@@ -1,8 +1,10 @@
+import 'package:blood_donor/common/ui/ui.dart';
 import 'package:blood_donor/core/utils/api_response.dart';
 import 'package:blood_donor/features/dashboard/home/presentation/screens/dashboard.dart';
 import 'package:blood_donor/features/splashscreens/domain/splashscreen_repository.dart';
 import 'package:blood_donor/main.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:get/get.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 import 'package:url_launcher/url_launcher.dart';
@@ -54,81 +56,19 @@ class MainSplahscreenController extends GetxController {
     showDialog(
       context: context,
       barrierDismissible: false,
-      builder: (context) => Dialog(
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(20),
-        ),
-        insetPadding: const EdgeInsets.symmetric(horizontal: 24),
-        child: Padding(
-          padding: const EdgeInsets.all(20),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              const Icon(
-                Icons.system_update,
-                size: 60,
-                color: Colors.orange,
-              ),
-              const SizedBox(height: 16),
-              const Text(
-                'Update Required',
-                style: TextStyle(
-                  fontSize: 20,
-                  fontWeight: FontWeight.bold,
-                ),
-                textAlign: TextAlign.center,
-              ),
-              const SizedBox(height: 12),
-              Text(
-                'Your app version is outdated.\nPlease update the app to continue using all features.',
-                style: TextStyle(
-                  fontSize: 14,
-                  color: Colors.grey.shade700,
-                ),
-                textAlign: TextAlign.center,
-              ),
-              const SizedBox(height: 24),
-
-              /// 🔘 Buttons
-              Row(
-                children: [
-                  Expanded(
-                    child: OutlinedButton(
-                      onPressed: () {
-                        // Optional: close app
-                        Navigator.of(context).pop();
-                      },
-                      style: OutlinedButton.styleFrom(
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(12),
-                        ),
-                      ),
-                      child: const Text('Exit',style: TextStyle(color: Colors.black),),
-                    ),
-                  ),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: ElevatedButton(
-                      onPressed: () {
-                        openPlayStore();
-                      },
-                      style: ElevatedButton.styleFrom(
-                        backgroundColor: Colors.green,
-                        padding: const EdgeInsets.symmetric(vertical: 14),
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(12),
-                        ),
-                      ),
-                      child: const Text(
-                        'Update',
-                        style: TextStyle(color: Colors.white),
-                      ),
-                    ),
-                  ),
-                ],
-              )
-            ],
-          ),
+      builder: (context) => PopScope(
+        canPop: false,
+        child: AppDialog(
+          icon: Icons.system_update_rounded,
+          title: 'Update needed',
+          message:
+              'A new version of eBlood is ready. Update the app to keep requesting and donating blood.',
+          actions: [
+            AppButton('Update', onPressed: openPlayStore),
+            AppButton('Close app',
+                style: AppButtonStyle.soft,
+                onPressed: () => SystemNavigator.pop()),
+          ],
         ),
       ),
     );

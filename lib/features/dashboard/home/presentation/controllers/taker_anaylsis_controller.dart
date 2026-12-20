@@ -1,3 +1,5 @@
+import 'package:blood_donor/core/theme/app_theme.dart';
+import 'package:blood_donor/common/ui/feedback.dart';
 import 'dart:async';
 import 'dart:convert';
 
@@ -15,17 +17,19 @@ import 'package:geocoding/geocoding.dart';
 import 'package:geolocator/geolocator.dart';
 import 'package:get/get.dart';
 import 'package:google_maps_flutter/google_maps_flutter.dart';
-import 'package:shared_preferences/shared_preferences.dart';
 import 'package:googleapis_auth/auth_io.dart' as auth;
 import 'package:http/http.dart' as http;
 
-class TakerAnaylsisController extends GetxController
-    with GetSingleTickerProviderStateMixin {
+class TakerAnaylsisController extends GetxController {
   final DonateAcceptModel payload;
   final Completer<GoogleMapController> mapController;
-  TakerAnaylsisController({required this.payload, required this.mapController});
+  TakerAnaylsisController(
+      {required this.payload,
+      required this.mapController,
+      HomeRepository? homeRepository})
+      : _homeRepository = homeRepository ?? HomeRepository();
   static TakerAnaylsisController get to => Get.find();
-  final HomeRepository _homeRepository = HomeRepository();
+  final HomeRepository _homeRepository;
   Completer<GoogleMapController> controllers = Completer<GoogleMapController>();
   CameraPosition kGooglePlex = CameraPosition(
     target: LatLng(37.7749, -122.4194), // Example: San Francisco
@@ -38,7 +42,6 @@ class TakerAnaylsisController extends GetxController
 
   Set<Polyline> polylines = {};
   Set<Circle> circles = {};
-  bool isReceived = false;
   double shortdistance = 0.0;
   bool isNextProcess = false;
 
@@ -51,28 +54,18 @@ class TakerAnaylsisController extends GetxController
   var totalDuration = ''.obs;
   var isTrafficEnabled = true.obs;
   var isNavigating = false.obs;
-  late AnimationController animationController;
-  late Animation<Color?> colorAnimation;
-  int tapCountReceived = 1;
   String donorLocation = '';
   @override
   Future<void> onInit() async {
     super.onInit();
-    animationController = AnimationController(
-      vsync: this,
-      duration: const Duration(milliseconds: 800),
-    )..repeat(reverse: true);
 
-    colorAnimation = ColorTween(
-      begin: Colors.green,
-      end: Colors.green.withValues(alpha: .3),
-    ).animate(animationController);
 
     if (!mapController.isCompleted) {
       controllers = mapController;
     } else {
       controllers = Completer<GoogleMapController>();
     }
+    checkIsNextProcessData();
     await getCurrentDonorLocationData();
 
     // toController.text = donorLocation;
@@ -84,7 +77,6 @@ class TakerAnaylsisController extends GetxController
   @override
   void onClose() {
     positionStream?.cancel();
-    animationController.dispose();
 
     super.onClose();
   }
@@ -100,19 +92,10 @@ class TakerAnaylsisController extends GetxController
   Future<void> getCurrentDonorLocationData() async {
     if (UserController.to.userModel!.type == "taker") {
       String? response = await getCurrentDonorLocation(payload.donorEmail);
-      if (response != null || response!.isNotEmpty) {
+      if (response != null && response.isNotEmpty) {
         donorLocation = response;
         update();
       }
-    }
-  }
-
-  Future<void> changeCurrentAvailabilities() async {
-    SharedPreferences prefs = await SharedPreferences.getInstance();
-    bool result = await prefs.getBool('ID_${payload.id}') ?? false;
-    if (result) {
-      tapCountReceived = 2;
-      update();
     }
   }
 
@@ -140,16 +123,16 @@ class TakerAnaylsisController extends GetxController
         circleId: const CircleId('CurrentLocationCircle'),
         center: takerLatLng,
         radius: 20,
-        fillColor: Colors.blue.withValues(alpha: .3),
-        strokeColor: Colors.blue,
+        fillColor: AppColors.ink.withValues(alpha: .3),
+        strokeColor: AppColors.ink,
         strokeWidth: 3,
       ));
       circles.add(Circle(
         circleId: const CircleId('DestinationCircle'),
         center: donorLatLng,
         radius: 20,
-        fillColor: Colors.green.withValues(alpha: .3),
-        strokeColor: Colors.green,
+        fillColor: AppColors.red.withValues(alpha: .3),
+        strokeColor: AppColors.red,
         strokeWidth: 3,
       ));
 
@@ -176,8 +159,6 @@ class TakerAnaylsisController extends GetxController
       );
       mapController.animateCamera(CameraUpdate.newLatLngBounds(bounds, 80));
 
-      checkIsNextProcessData();
-
       // Start real-time tracking after initial route setup
       _startRealTimeTracking(donorLatLng);
     } catch (e) {
@@ -203,8 +184,8 @@ class TakerAnaylsisController extends GetxController
         circleId: const CircleId('CurrentLocationCircle'),
         center: takerLatLng,
         radius: 100,
-        fillColor: Colors.blue.withValues(alpha: .3),
-        strokeColor: Colors.blue,
+        fillColor: AppColors.ink.withValues(alpha: .3),
+        strokeColor: AppColors.ink,
         strokeWidth: 6,
       ));
 
@@ -225,34 +206,10 @@ class TakerAnaylsisController extends GetxController
       // Stop if near destination
       if (distanceInKm < 0.10) {
         positionStream?.cancel();
-        Get.snackbar(
-          "Arrived",
-          "You have reached the donor location!",
-          snackPosition: SnackPosition.TOP,
-          snackStyle: SnackStyle.FLOATING,
-          backgroundColor: Colors.green.withValues(alpha: 0.9),
-          colorText: Colors.white,
-          margin: EdgeInsets.all(10),
-          duration: Duration(seconds: 3),
-          borderRadius: 8,
-          icon: Icon(Icons.check_circle, color: Colors.white),
-        );
-        SharedPreferences prefs = await SharedPreferences.getInstance();
-        bool isReceive = await prefs.getBool('ID_${payload.id}') ?? false;
-        if (isReceive) {
-          isReceived = isReceive;
-        } else {
-          await prefs.setBool('ID_${payload.id}', true);
-        }
-
+        AppSnack.success("You have reached the donor location!", title: "Arrived");
         update();
-        await changeCurrentAvailabilities();
-
         return;
       }
-
-      // Optionally refresh route if deviation is large
-      await changeCurrentAvailability();
 
       // await _updateRoute(takerLatLng, donorLatLng);
 
@@ -260,19 +217,10 @@ class TakerAnaylsisController extends GetxController
     });
   }
 
-  Future<void> changeCurrentAvailability() async {
-    if (distanceInKm > 0.10) {
-      SharedPreferences prefs = await SharedPreferences.getInstance();
-      await prefs.remove('ID_${payload.id}');
-      isReceived = false;
-      update();
-    }
-  }
-
   /// Update the route dynamically with duration and path
   Future<void> _updateRoute(LatLng from, LatLng to) async {
     try {
-      const String apiKey = "AIzaSyAn6fh8krl1H-wflk6gHJ2aWoFEGAuaseI";
+      const String apiKey = "AIzaSyC0t7rU7N_NM5EJDsRAVpVYZrYWmUWwmPY";
       String url = "https://maps.googleapis.com/maps/api/directions/json?"
           "origin=${from.latitude},${from.longitude}"
           "&destination=${to.latitude},${to.longitude}"
@@ -298,7 +246,7 @@ class TakerAnaylsisController extends GetxController
         polylines.clear();
         polylines.add(Polyline(
           polylineId: const PolylineId('DynamicPath'),
-          color: Colors.blue.shade600,
+          color: AppColors.red,
           width: 6,
           points: polylineCoordinates,
         ));
@@ -373,8 +321,8 @@ class TakerAnaylsisController extends GetxController
         circleId: const CircleId('CurrentLocationCircle'),
         center: LatLng(position.latitude, position.longitude),
         radius: 40.0,
-        fillColor: Colors.blue.withValues(alpha: 0.3),
-        strokeColor: Colors.blue,
+        fillColor: AppColors.ink.withValues(alpha: 0.3),
+        strokeColor: AppColors.ink,
         strokeWidth: 10,
       ));
 
@@ -487,6 +435,23 @@ class TakerAnaylsisController extends GetxController
     return false;
   }
 
+  /// Marks the donation as received, then tells the donor.
+  ///
+  /// The status is saved first so a failed notification can't block the
+  /// donation from being completed.
+  Future<bool> confirmDonation() async {
+    if (isNextProcess) return true;
+
+    final bool saved = await updateReceivedStatue(payload.id);
+    if (!saved) return false;
+
+    isNextProcess = true;
+    update();
+
+    await sendNotificationToDonorReached(payload.donorEmail);
+    return true;
+  }
+
   Future<bool> sendNotificationToDonorReached(String email) async {
     try {
       showLoader('please wait...');
@@ -587,12 +552,6 @@ class TakerAnaylsisController extends GetxController
 
         // Check response status
         if (response.statusCode == 200) {
-          bool result = await updateReceivedStatue(payload.id);
-          if (result) {
-            isNextProcess = true;
-            update();
-          }
-
           return true;
         } else {
           logError('Response body: ${response.body}');
@@ -619,10 +578,18 @@ class TakerAnaylsisController extends GetxController
 
   Future<bool> updateReceivedStatue(String id) async {
     try {
-      return await _homeRepository.updateReceivedStatue(id);
+      showLoader('please wait...');
+      final bool updated = await _homeRepository.updateReceivedStatue(id);
+      if (!updated) {
+        Helper.handleError(
+            'This donation request was not found', 'Error while updating status!');
+      }
+      return updated;
     } catch (e) {
       Helper.handleError(e, 'Error while updating status!');
       return false;
+    } finally {
+      await EasyLoading.dismiss();
     }
   }
 

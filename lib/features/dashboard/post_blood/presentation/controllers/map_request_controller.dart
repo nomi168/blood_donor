@@ -1,3 +1,4 @@
+import 'package:blood_donor/common/ui/ui.dart';
 import 'dart:async';
 import 'dart:convert';
 
@@ -20,12 +21,11 @@ import 'package:get/get.dart';
 import 'package:google_maps_flutter/google_maps_flutter.dart';
 import 'package:googleapis_auth/auth_io.dart' as auth;
 import 'package:http/http.dart' as http;
-import 'package:sizer/sizer.dart';
 import 'dart:ui' as ui;
 import 'dart:typed_data';
 
 class MapRequestController extends GetxController {
-  final RepositoryPostRequest _postRequest = RepositoryPostRequest();
+  final RepositoryPostRequest _postRequest;
   final Map<String, dynamic> payload;
   final Completer<GoogleMapController> controller;
   final List<UserModel> userList;
@@ -36,12 +36,15 @@ class MapRequestController extends GetxController {
       required this.controller,
       required this.userList,
       required this.locationList,
-      required this.imageList});
+      required this.imageList,
+      RepositoryPostRequest? postRequest})
+      : _postRequest = postRequest ?? RepositoryPostRequest();
   Completer<GoogleMapController> controller1 = Completer<GoogleMapController>();
   List<Map<String, double>> receiverLocations = [];
   List<String> nearbyDonors = [];
   Set<Marker> markers = {};
-  bool isUrdu = false;
+  bool isSearching = true;
+  bool _isPosting = false;
 
   @override
   void onInit() {
@@ -65,16 +68,22 @@ class MapRequestController extends GetxController {
     donorOnMap();
   }
 
-  Future<void> justPostRequest() async {
-    try {
-      bool result = await justPostBloodRequest(payload);
-      if (result) {
-        _showDonatePopup();
-      }
-    } catch (e) {
-    } finally {
-      await EasyLoading.dismiss();
+  Future<void> justPostRequest() => _submitRequest(const []);
+
+  /// Saves the request first and only then notifies donors, so a notification
+  /// problem can never stop the request from being posted.
+  Future<void> _submitRequest(List<String> nearbyLocations) async {
+    if (_isPosting) return;
+    _isPosting = true;
+
+    final bool posted = await postBloodRequest(payload);
+    if (!posted) {
+      _isPosting = false;
+      return;
     }
+
+    _showDonatePopup();
+    await _notifyDonors(nearbyLocations);
   }
 
   // Future<void> donorOnMap() async {
@@ -387,6 +396,8 @@ class MapRequestController extends GetxController {
     } catch (e) {
       logError('Error in donorOnMap(): $e');
     } finally {
+      isSearching = false;
+      update();
       await EasyLoading.dismiss();
     }
   }
@@ -433,7 +444,7 @@ class MapRequestController extends GetxController {
 
     // Optional: draw border
     paint
-      ..color = Colors.blueAccent
+      ..color = AppColors.red
       ..style = PaintingStyle.stroke
       ..strokeWidth = 6;
     canvas.drawCircle(Offset(radius, radius), radius - 3, paint);
@@ -524,90 +535,70 @@ class MapRequestController extends GetxController {
   //   } finally {}
   // }
   Future<void> getNearDonoesByLocations(int distance, int number) async {
+    final List<String> foundDonors = [];
+
     try {
       showLoader("please wait...");
-      showLoader("please wait...");
 
-      if (locationList.isNotEmpty) {
-        List<String> receiverIds = [];
-        List<Map<String, double>> receiverLocs = [];
-        Set<Marker> newMarkers = {};
+      final List<Map<String, double>> receiverLocs = [];
+      final Location takerLocation =
+          (await locationFromAddress(payload['location'])).first;
 
-        // Get taker location from the widget
-        List<String> extraLocations = [payload['location']];
-        Location takerLocation =
-            (await locationFromAddress(payload['location'])).first;
+      for (var doc in locationList) {
+        final String donorLocation = doc.userLcoation.trim();
+        if (donorLocation.isEmpty) continue;
 
-        // Iterate over each donor document
-        for (var doc in locationList) {
-          String donorLocation = doc.userLcoation;
+        // One address that can't be found must not stop the whole search
+        try {
+          final List<Location> locations =
+              await locationFromAddress(donorLocation);
+          if (locations.isEmpty) continue;
+          final Location loc = locations.first;
 
-          // Convert donorLocation to latitude and longitude
-          List<Location> locations = await locationFromAddress(donorLocation);
-          if (locations.isNotEmpty) {
-            Location loc = locations.first;
+          final double distanceInKm = Geolocator.distanceBetween(
+                  takerLocation.latitude,
+                  takerLocation.longitude,
+                  loc.latitude,
+                  loc.longitude) /
+              1000;
 
-            double distanceInMeters = Geolocator.distanceBetween(
-                takerLocation.latitude,
-                takerLocation.longitude,
-                loc.latitude,
-                loc.longitude);
-
-            double distanceInKm = distanceInMeters / 1000;
-
-            // Check if the distance is within 5 km
-            if (distanceInKm <= distance) {
-              receiverIds.add(donorLocation);
-              receiverLocs
-                  .add({'latitude': loc.latitude, 'longitude': loc.longitude});
-
-              // Add to nearby donors list for notification
-              nearbyDonors.add(donorLocation);
-            }
-          }
-        }
-
-        for (String extraLocation in extraLocations) {
-          List<Location> locations = await locationFromAddress(extraLocation);
-          if (locations.isNotEmpty) {
-            Location loc = locations.first;
+          if (distanceInKm <= distance) {
             receiverLocs
                 .add({'latitude': loc.latitude, 'longitude': loc.longitude});
-
-            // Add marker for taker location
-            // newMarkers.add(Marker(
-            //   markerId: MarkerId(extraLocation),
-            //   position: LatLng(loc.latitude, loc.longitude),
-            //   infoWindow: InfoWindow(title: extraLocation),
-            // ));
-
-            // Animate camera to the taker location
-            final GoogleMapController controller2 = await controller1.future;
-            controller2.animateCamera(
-              CameraUpdate.newLatLngZoom(
-                LatLng(loc.latitude, loc.longitude),
-                10.0, // Adjust zoom level as needed
-              ),
-            );
+            foundDonors.add(donorLocation);
           }
+        } catch (e) {
+          logError('Skipping donor ${doc.userId}: $e');
         }
+      }
 
-        receiverIds = receiverIds;
-        receiverLocations = receiverLocs;
-        markers = newMarkers;
-        update();
+      receiverLocs.add({
+        'latitude': takerLocation.latitude,
+        'longitude': takerLocation.longitude
+      });
 
-        logSuccess('Nearby donors saved to file.');
-        await EasyLoading.dismiss();
-        await sendNotificationsToNearbyDonors(nearbyDonors);
-      } else {
-        logError('No donors found.');
+      receiverLocations = receiverLocs;
+      nearbyDonors = foundDonors;
+      markers = {};
+      update();
+
+      if (controller1.isCompleted) {
+        final GoogleMapController map = await controller1.future;
+        map.animateCamera(
+          CameraUpdate.newLatLngZoom(
+            LatLng(takerLocation.latitude, takerLocation.longitude),
+            10.0, // Adjust zoom level as needed
+          ),
+        );
       }
     } catch (e) {
       logError('Error: $e');
+      AppSnack.error("Could not search for nearby donors. You can still post the request.");
     } finally {
       await EasyLoading.dismiss();
     }
+
+    await sendNotificationsToNearbyDonors(foundDonors);
   }
 
   Future<void> getDonorLocation10KM() async {
@@ -892,206 +883,108 @@ class MapRequestController extends GetxController {
     try {
       // showLoader("please wait...");
       if (nearbyLocations.isEmpty) {
-        // Show CupertinoActionSheet if nearbyLocations is empty
-        await showCupertinoModalPopup<void>(
+        final int? distance = await showModalBottomSheet<int>(
           context: navigatorKey.currentContext!,
-          builder: (BuildContext context) {
-            return CupertinoActionSheet(
-              title: Text('No nearby donors found'),
-              message: Text('Choose a distance range to search for donors.'),
-              actions: <CupertinoActionSheetAction>[
-                CupertinoActionSheetAction(
-                  onPressed: () async {
-                    // Action for 10km
-                    Navigator.pop(context, '10km');
-                    await getNearDonoesByLocations(10, 1);
-                    // Call your function to search within 10km
-                  },
-                  child: Text(
-                    '10km',
-                    style: TextStyle(color: PRIMARY_COLOR),
-                  ),
-                ),
-                CupertinoActionSheetAction(
-                  onPressed: () async {
-                    Navigator.pop(context, '15km');
-                    await getNearDonoesByLocations(15, 2);
-                  },
-                  child: Text(
-                    '15km',
-                    style: TextStyle(color: PRIMARY_COLOR),
-                  ),
-                ),
-                CupertinoActionSheetAction(
-                  onPressed: () async {
-                    // Action for 20km
-                    Navigator.pop(context, '20km');
-                    await getNearDonoesByLocations(20, 3);
-                    // Call your function to search within 20km
-                  },
-                  child: Text(
-                    '20km',
-                    style: TextStyle(color: PRIMARY_COLOR),
-                  ),
-                ),
-                CupertinoActionSheetAction(
-                  onPressed: () {
-                    // Action for 20km
-                    Navigator.pop(context, '');
-                    justPostRequest();
-                    // Call your function to search within 20km
-                  },
-                  child: Text(
-                    'Just Post',
-                    style: TextStyle(color: PRIMARY_COLOR),
-                  ),
-                ),
-              ],
-              cancelButton: CupertinoActionSheetAction(
-                onPressed: () {
-                  // Cancel action
-                  Navigator.pop(context);
-                },
-                isDefaultAction: true,
-                child: Text(
-                  'Cancel',
-                  style: TextStyle(color: PRIMARY_COLOR),
-                ),
-              ),
-            );
-          },
+          isScrollControlled: true,
+          builder: (_) => const _SearchFurtherSheet(),
         );
+        if (distance == null) return;
+        if (distance == 0) {
+          await justPostRequest();
+        } else {
+          await getNearDonoesByLocations(distance, distance ~/ 5 - 1);
+        }
       } else {
-        showLoader('sending notification...');
-        // If nearbyLocations is not empty, proceed with sending notifications
-        String projectId = 'blood-app-8f4c2';
-
-        List<String> list = [];
-        List<String> nonDuplicateList = [];
-
-        for (String location in nearbyLocations) {
-          for (var userDoc in locationList) {
-            if (location == userDoc.userLcoation) {
-              String userId = userDoc.userId;
-              list.add(userId);
-              Set<String> uniqueList = list.toSet();
-              nonDuplicateList = uniqueList.toList();
-            }
-          }
-        }
-        for (String userId in nonDuplicateList) {
-          for (var i = 0; i < userList.length; i++) {
-            if (userList[i].id == userId) {
-              if (UserController.to.userModel!.id != userId) {
-                var data = {
-                  'message': {
-                    'token': userList[i].deviceToken,
-                    'notification': {
-                      'title': 'Blood Request',
-                      'body':
-                          'You have a new blood request from ${payload['name']} for blood ${payload['blood']}.',
-                      'sound': 'custom_sound.wav', // ✅ For Android sound
-                    },
-                    'android': {
-                      'notification': {
-                        'sound':
-                            'custom_sound.wav', // ✅ Custom sound for Android
-                        'default_vibrate_timings': true, // ✅ Enables vibration
-                        'priority': 'high',
-                      }
-                    },
-                    'apns': {
-                      'payload': {
-                        'aps': {
-                          'sound': 'custom_sound.wav', // ✅ For iOS sound
-                          'alert': {
-                            'title': 'Blood Request',
-                            'body':
-                                'You have a new blood request from ${payload['name']} for blood ${payload['blood']}.',
-                          }
-                        }
-                      }
-                    },
-                    'data': {'type': 'request_notification', 'id': 'Nomi12345'}
-                  }
-                };
-                // var data = {
-                //   'message': {
-                //     'token': userList[i].deviceToken,
-                //     'notification': {
-                //       'title': 'New Blood Request',
-                //       'body':
-                //           'You have a new blood request from ${payload['name']} for blood ${payload['blood']}.'
-                //     },
-                //     'apns': {
-                //       'payload': {
-                //         'aps': {
-                //           'sound': 'custom_sound.wav',
-                //         }
-                //       }
-                //     },
-                //     'data': {'type': 'request_notification', 'id': 'Nomi12345'}
-                //   }
-                // };
-
-                var jsonString =
-                    await rootBundle.loadString('images/json/key1.json');
-                var clientCredentials =
-                    auth.ServiceAccountCredentials.fromJson(jsonString);
-                var scopes = [
-                  'https://www.googleapis.com/auth/firebase.messaging'
-                ];
-                var client = await auth.clientViaServiceAccount(
-                    clientCredentials, scopes);
-
-                var response = await http.post(
-                  Uri.parse(
-                      'https://fcm.googleapis.com/v1/projects/$projectId/messages:send'),
-                  headers: {
-                    'Authorization':
-                        'Bearer ${client.credentials.accessToken.data}',
-                    'Content-Type': 'application/json',
-                  },
-                  body: jsonEncode(data),
-                );
-
-                if (response.statusCode == 200) {
-                  logSuccess(
-                      'Notification sent successfully to user: ${userList[i].id}');
-                } else {
-                  logError(
-                      'Failed to send notification to user: ${userList[i].id} Status code: ${response.statusCode}');
-                  logError('Response body: ${response.body}');
-                }
-              }
-            }
-          }
-        }
-        await EasyLoading.dismiss();
-
-        bool result = await postBloodRequest(payload);
-        if (result) {
-          _showDonatePopup();
-        }
+        await _submitRequest(nearbyLocations);
       }
     } catch (e) {
-      logError('Error sending notification: $e');
+      logError('Error posting request: $e');
     } finally {
       await EasyLoading.dismiss();
     }
   }
 
-  Future<bool> justPostBloodRequest(Map<String, dynamic> payload) async {
+  /// Best effort: a failure here is only logged, the request is already saved.
+  Future<void> _notifyDonors(List<String> nearbyLocations) async {
+    if (nearbyLocations.isEmpty) return;
+
+    http.Client? client;
     try {
-      showLoader('adding request...');
-      showLoader('adding request...');
-      return await _postRequest.postBloodRequest(payload);
+      final Set<String> addresses =
+          nearbyLocations.map((address) => address.trim()).toSet();
+      final Set<String> donorIds = locationList
+          .where((donor) => addresses.contains(donor.userLcoation.trim()))
+          .map((donor) => donor.userId)
+          .toSet();
+      final String currentUserId = UserController.to.userModel!.id;
+      final recipients = userList.where(
+          (user) => donorIds.contains(user.id) && user.id != currentUserId);
+      if (recipients.isEmpty) return;
+
+      const String projectId = 'blood-app-8f4c2';
+      final String jsonString =
+          await rootBundle.loadString('images/json/key1.json');
+      client = await auth.clientViaServiceAccount(
+          auth.ServiceAccountCredentials.fromJson(jsonString),
+          ['https://www.googleapis.com/auth/firebase.messaging']);
+
+      for (final user in recipients) {
+        try {
+          final response = await client.post(
+            Uri.parse(
+                'https://fcm.googleapis.com/v1/projects/$projectId/messages:send'),
+            headers: {'Content-Type': 'application/json'},
+            body: jsonEncode(_donorMessage(user.deviceToken)),
+          );
+
+          if (response.statusCode == 200) {
+            logSuccess('Notification sent successfully to user: ${user.id}');
+          } else {
+            logError(
+                'Failed to send notification to user: ${user.id} Status code: ${response.statusCode}');
+            logError('Response body: ${response.body}');
+          }
+        } catch (e) {
+          logError('Error sending notification to user ${user.id}: $e');
+        }
+      }
     } catch (e) {
-      Helper.handleError(e, 'Error while post blood requst!');
-      return false;
+      logError('Error sending notification: $e');
     } finally {
-      await EasyLoading.dismiss();
+      client?.close();
     }
+  }
+
+  Map<String, dynamic> _donorMessage(String deviceToken) {
+    final String body =
+        'You have a new blood request from ${payload['name']} for blood ${payload['blood']}.';
+
+    // FCM v1 rejects the whole message if it has a field it doesn't know, so
+    // sound and priority have to sit exactly where they are here.
+    return {
+      'message': {
+        'token': deviceToken,
+        'notification': {'title': 'Blood Request', 'body': body},
+        'android': {
+          'priority': 'HIGH',
+          'notification': {
+            'sound': 'custom_sound',
+            'default_vibrate_timings': true,
+            'icon': 'ic_blood_request',
+            'color': '#DE0A1E',
+          },
+        },
+        'apns': {
+          'payload': {
+            'aps': {
+              'sound': 'custom_sound.wav',
+              'alert': {'title': 'Blood Request', 'body': body},
+            }
+          }
+        },
+        'data': {'type': 'request_notification', 'id': 'Nomi12345'}
+      }
+    };
   }
 
   Future<bool> postBloodRequest(Map<String, dynamic> payload) async {
@@ -1111,107 +1004,52 @@ class MapRequestController extends GetxController {
     showDialog(
       context: navigatorKey.currentContext!,
       barrierDismissible: false,
-      builder: (BuildContext context) {
-        return GetBuilder<MapRequestController>(builder: (homeController) {
-          return AlertDialog(
-            contentPadding: const EdgeInsets.all(16.0),
-            backgroundColor: Colors.white,
-            title: Center(
-              child: Column(
-                children: [
-                  InkWell(
-                    splashColor: Colors.transparent,
-                    splashFactory: NoSplash.splashFactory,
-                    onTap: () {
-                      isUrdu = !isUrdu;
-                      update();
-                    },
-                    child: Container(
-                      decoration: BoxDecoration(
-                        color: PRIMARY_COLOR,
-                        border: Border.all(color: PRIMARY_COLOR),
-                        borderRadius: BorderRadius.circular(5),
-                      ),
-                      padding:
-                          EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-                      child: Text(
-                        isUrdu ? 'Switch to English' : 'Switch to Urdu',
-                        style: TextStyle(
-                            color: Colors.white, fontWeight: FontWeight.w500),
-                      ),
-                    ),
-                  ),
-                  Image.asset(
-                    'images/svg1.png',
-                    height: 30.h,
-                    width: 30.w,
-                  ),
-                  const SizedBox(height: 10),
-                  const Text(
-                    'Donate',
-                    style: TextStyle(
-                      fontSize: 18,
-                      fontWeight: FontWeight.bold,
-                    ),
-                  ),
-                ],
-              ),
-            ),
-            content: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Text(
-                  'Blood is Successfully Requested',
-                  textAlign: TextAlign.center,
+      builder: (_) => DonationNoteDialog(
+        title: 'Blood is Successfully Requested',
+        message: 'You will be told as soon as a donor accepts.',
+        continueLabel: 'Go to home',
+        onContinue: () => Get.offAll(() => Dashboard()),
+      ),
+    );
+  }
+}
+
+/// Offered when nobody is close. Pops the distance in km, or 0 to just post.
+class _SearchFurtherSheet extends StatelessWidget {
+  const _SearchFurtherSheet();
+
+  @override
+  Widget build(BuildContext context) {
+    return SafeArea(
+      child: SingleChildScrollView(
+        padding: const EdgeInsets.fromLTRB(20, 28, 20, 20),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Text('No donors found nearby', style: AppText.title),
+            const SizedBox(height: 6),
+            Text('How far should we look?',
+                style: AppText.body.copyWith(color: AppColors.inkSoft)),
+            const SizedBox(height: 20),
+            Row(children: [
+              for (final int distance in const [10, 15, 20]) ...[
+                if (distance > 10) const SizedBox(width: 10),
+                Expanded(
+                  child: ChoiceTile('$distance km',
+                      height: 64,
+                      selected: false,
+                      onTap: () => Navigator.pop(context, distance)),
                 ),
-                const SizedBox(height: 10),
-                isUrdu
-                    ? Text(
-                        'نوٹ: ڈونر کسی بھی قسم کی رقم لینے یا مانگنے کا ذمہ دار نہیں ہے۔\n'
-                        'جب ڈونر کامیابی سے خون عطیہ کر دیتا ہے، تو ایڈمن کی جانب سے آنے والے دنوں میں شکریہ کے طور پر ایک واؤچر جاری کیا جائے گا۔\n'
-                        'یہ واؤچر منتخب شدہ ریسٹورنٹس، کپڑوں کی دکانوں اور دیگر پارٹنر آؤٹ لیٹس پر استعمال کیا جا سکتا ہے۔',
-                        textAlign: TextAlign.right,
-                        textDirection: TextDirection.rtl,
-                        style: TextStyle(
-                          fontSize: 14,
-                          color: Colors.black87,
-                          fontWeight: FontWeight.normal,
-                        ),
-                      )
-                    : Text(
-                        'Note: The donor is not responsible for requesting or accepting any kind of money from the recipient. '
-                        'Once the donor has successfully donated blood, a voucher will be issued by the admin in the coming days as a token of appreciation. '
-                        'This voucher may be used at selected restaurants, clothing stores, and other partnered outlets.',
-                        textAlign: TextAlign.justify,
-                        style: TextStyle(fontSize: 12, color: Colors.black),
-                      ),
               ],
-            ),
-            actions: [
-              Padding(
-                padding: EdgeInsets.fromLTRB(15.w, 5.h, 15.w, 0),
-                child: Center(
-                  child: ElevatedButton(
-                    onPressed: () {
-                      Get.offAll(() => Dashboard());
-                    },
-                    style: ElevatedButton.styleFrom(
-                        shape: const CircleBorder(),
-                        elevation: 8,
-                        padding: EdgeInsets.all(4.0.w),
-                        backgroundColor: const Color(0xFFDE0A1E)),
-                    child: const Icon(
-                      Icons.arrow_forward,
-                      size: 32,
-                      color: Colors.white,
-                    ),
-                  ),
-                ),
-              ),
-            ],
-          );
-        });
-      },
+            ]),
+            const SizedBox(height: 16),
+            AppButton('Just post it',
+                style: AppButtonStyle.outline,
+                onPressed: () => Navigator.pop(context, 0)),
+          ],
+        ),
+      ),
     );
   }
 }

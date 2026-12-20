@@ -1,12 +1,13 @@
 import 'dart:async';
 import 'dart:convert';
 
+import 'package:blood_donor/common/ui/ui.dart';
 import 'package:blood_donor/core/constants.dart';
 import 'package:blood_donor/core/utils/api_response.dart';
 import 'package:blood_donor/core/utils/console_logs.dart';
 import 'package:blood_donor/features/auth/presentation/controllers/login_controller.dart';
 import 'package:blood_donor/features/auth/presentation/controllers/user_controller.dart';
-import 'package:blood_donor/features/auth/presentation/screens/card_scanning_screen.dart';
+import 'package:blood_donor/features/dashboard/widgets/cnic_gate.dart';
 import 'package:blood_donor/features/dashboard/feeds/presentation/screens/notification.dart';
 import 'package:blood_donor/features/dashboard/home/data/models/active_user_model.dart';
 import 'package:blood_donor/features/dashboard/home/data/models/banner_model.dart';
@@ -112,89 +113,7 @@ class HomeController extends GetxController {
 
   Future<void> checkCNICVerification() async {
     bool result = await checkUserCnicVerification();
-    if (!result) {
-      showDialog(
-        context: navigatorKey.currentContext!,
-        barrierDismissible: false,
-        builder: (BuildContext context) {
-          return AlertDialog(
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(16),
-            ),
-            title: Row(
-              children: [
-                Icon(Icons.verified_user, color: Colors.redAccent),
-                SizedBox(width: 8),
-                Text(
-                  "CNIC Verification Required",
-                  style: TextStyle(fontSize: 16, fontWeight: FontWeight.w500),
-                ),
-              ],
-            ),
-            content: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  "Please verify your CNIC before proceeding.",
-                  style: TextStyle(fontSize: 15, fontWeight: FontWeight.w500),
-                ),
-                SizedBox(height: 12),
-                Text(
-                  "• If you are a Taker: You cannot request blood without CNIC verification.\n\n"
-                  "• If you are a Donor: You cannot donate blood without verifying your CNIC.\n\n"
-                  "👉 Go to your account section and verify your CNIC to continue.",
-                  style: TextStyle(fontSize: 14, color: Colors.black87),
-                ),
-              ],
-            ),
-            actions: [
-              TextButton(
-                onPressed: () => Navigator.of(context).pop(),
-                child: Text("Later", style: TextStyle(color: Colors.black)),
-              ),
-              ElevatedButton(
-                style: ElevatedButton.styleFrom(
-                  backgroundColor: Colors.redAccent,
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(8),
-                  ),
-                ),
-                onPressed: () {
-                  Navigator.of(context).pop();
-                  showModalBottomSheet(
-                    context: context,
-                    isDismissible: false,
-                    enableDrag: false,
-                    isScrollControlled: true,
-                    backgroundColor: Colors.transparent,
-                    builder: (BuildContext context) {
-                      return Container(
-                        margin: EdgeInsets.only(top: 40),
-                        decoration: BoxDecoration(
-                          color: Colors.white,
-                          borderRadius:
-                              BorderRadius.vertical(top: Radius.circular(20)),
-                        ),
-                        child: ClipRRect(
-                          borderRadius:
-                              BorderRadius.vertical(top: Radius.circular(20)),
-                          child: CardScanningScreen(), // 👈 your screen
-                        ),
-                      );
-                    },
-                  );
-                },
-                child: Text(
-                  "Verify Now",
-                  style: TextStyle(color: Colors.white),
-                ),
-              ),
-            ],
-          );
-        },
-      );
-    }
+    if (!result) showCnicRequired(navigatorKey.currentContext!);
   }
 
   Future<void> getBannersList() async {
@@ -326,9 +245,9 @@ class HomeController extends GetxController {
 
   Future<void> getInitDonorData() async {
     await getAcceptanceDonorList();
+    await getavailableDonor(UserController.to.userModel!.email);
     await getTakerListByBlood();
     await getCurrentLocation();
-    await getavailableDonor(UserController.to.userModel!.email);
 
     await checkAvailabilityDonor();
   }
@@ -337,26 +256,14 @@ class HomeController extends GetxController {
     await seeTakerAcceptanceList();
   }
 
-  Future<bool> onWillPop(BuildContext context) async {
-    return (await showDialog(
-          context: context,
-          builder: (context) => AlertDialog(
-            title: Text('Confirm Exit'),
-            content: Text('Are you sure you want to exit the application?'),
-            actions: <Widget>[
-              TextButton(
-                onPressed: () => Navigator.of(context).pop(false),
-                child: Text('No'),
-              ),
-              TextButton(
-                onPressed: () => Navigator.of(context).pop(true),
-                child: Text('Yes'),
-              ),
-            ],
-          ),
-        )) ??
-        false;
-  }
+  Future<bool> onWillPop(BuildContext context) => confirmDialog(
+        context,
+        icon: Icons.logout_rounded,
+        title: 'Close eBlood?',
+        message: 'You will still get a notification when someone needs you.',
+        confirmLabel: 'Close app',
+        cancelLabel: 'Stay',
+      );
 
   Future<void> getNotificationToken() async {
     String token1 = await notificationServices.getDeviceToken();
@@ -373,7 +280,7 @@ class HomeController extends GetxController {
         desiredAccuracy: LocationAccuracy.high,
       );
 
-      const apiKey = "AIzaSyAn6fh8krl1H-wflk6gHJ2aWoFEGAuaseI";
+      const apiKey = "AIzaSyC0t7rU7N_NM5EJDsRAVpVYZrYWmUWwmPY";
       final url =
           "https://maps.googleapis.com/maps/api/geocode/json?latlng=${position.latitude},${position.longitude}&key=$apiKey";
 

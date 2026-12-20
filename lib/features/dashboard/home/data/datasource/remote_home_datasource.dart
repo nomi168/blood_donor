@@ -1,6 +1,7 @@
 import 'dart:convert';
 
 import 'package:blood_donor/core/utils/console_logs.dart';
+import 'package:blood_donor/core/utils/donation_cooldown.dart';
 import 'package:blood_donor/features/auth/presentation/controllers/user_controller.dart';
 import 'package:blood_donor/features/dashboard/home/data/models/active_user_model.dart';
 import 'package:blood_donor/features/dashboard/home/data/models/banner_model.dart';
@@ -95,41 +96,21 @@ class RemoteHomeDatasource {
     }
   }
 
+  /// Clears the stored flag once the waiting period is over, so anything else
+  /// that reads `status` also sees the donor as available again.
   Future<void> checkAvailabilityDonor() async {
     try {
-      final firestore = FirebaseFirestore.instance;
-
-      DateTime ninetyDaysAgo =
-          DateTime.now().subtract(const Duration(days: 90));
-      Timestamp ninetyDaysAgoTimestamp = Timestamp.fromDate(ninetyDaysAgo);
-
-      // Get all donors added more than 90 days ago
-      QuerySnapshot querySnapshot = await firestore
+      QuerySnapshot querySnapshot = await FirebaseFirestore.instance
           .collection('available_donor')
           .where('email', isEqualTo: UserController.to.userModel!.email)
           .get();
 
       if (querySnapshot.docs.isNotEmpty) {
-        DocumentSnapshot userDoc = querySnapshot.docs.first;
+        final userDoc = querySnapshot.docs.first;
+        final data = userDoc.data() as Map<String, dynamic>;
 
-        if (userDoc.data() != null && userDoc['createdAt'] != null) {
-          Timestamp createdAt = userDoc['createdAt'];
-
-          // Compare only the date (ignoring time part)
-          DateTime createdDate = createdAt.toDate();
-          DateTime checkDate = ninetyDaysAgoTimestamp.toDate();
-
-          if (createdDate.year == checkDate.year &&
-              createdDate.month == checkDate.month &&
-              createdDate.day == checkDate.day) {
-            // ✅ Update status
-            await firestore
-                .collection('available_donor')
-                .doc(userDoc.id)
-                .update({
-              'status': true,
-            });
-          }
+        if (data['status'] == true && !isInDonationCooldown(data)) {
+          await userDoc.reference.update({'status': false});
         }
       }
     } catch (e) {
@@ -188,9 +169,8 @@ class RemoteHomeDatasource {
           .get();
 
       if (querySnapshot.docs.isNotEmpty) {
-        DocumentSnapshot userDoc = querySnapshot.docs.first;
-        bool status = userDoc['status'];
-        return status;
+        return isInDonationCooldown(
+            querySnapshot.docs.first.data() as Map<String, dynamic>);
       } else {
         return null;
       }
@@ -457,7 +437,7 @@ class RemoteHomeDatasource {
             .collection('available_donor')
             .doc(docSnapshot.id)
             .update({
-          'status': false,
+          'status': true,
           'createdAt': FieldValue.serverTimestamp(),
         });
 
@@ -952,7 +932,9 @@ class RemoteHomeDatasource {
           await FirebaseFirestore.instance
               .collection('acceptdonation')
               .doc(documentId)
-              .update({'is_delete': true, 'received_status': true});
+              // Leave is_delete alone: the donor still has to press Finish,
+              // which records the history and starts the 90 day wait.
+              .update({'received_status': true});
         } else {
           await FirebaseFirestore.instance
               .collection('acceptdonation')

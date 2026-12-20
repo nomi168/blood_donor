@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:blood_donor/common/ui/feedback.dart';
 import 'package:get/get.dart';
 import 'package:url_launcher/url_launcher.dart';
 
@@ -15,18 +15,7 @@ class EmergencyDonorController extends GetxController {
         mode: LaunchMode.externalApplication,
       );
     } else {
-      Get.snackbar(
-        "Error",
-        "Could not launch dialer $telLaunchUri",
-        snackPosition: SnackPosition.TOP,
-        snackStyle: SnackStyle.FLOATING,
-        backgroundColor: Colors.red.withValues(alpha: 0.9),
-        colorText: Colors.white,
-        margin: EdgeInsets.all(10),
-        duration: Duration(seconds: 3),
-        borderRadius: 8,
-        icon: Icon(Icons.error, color: Colors.white),
-      );
+      AppSnack.error('The phone app could not be opened. Dial 15 yourself.');
     }
   }
  

@@ -1,10 +1,10 @@
+import 'package:blood_donor/common/ui/feedback.dart';
 import 'package:blood_donor/core/utils/console_logs.dart';
 import 'package:blood_donor/features/auth/data/models/user_model.dart';
 import 'package:blood_donor/features/auth/presentation/controllers/user_controller.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:firebase_storage/firebase_storage.dart';
-import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -197,18 +197,7 @@ class RemoteAuthDataSource {
           await users.where('email', isEqualTo: paylaod['email']).get();
 
       if (existingUsers.docs.isNotEmpty) {
-        Get.snackbar(
-          "Error",
-          "email is already exist, please try another email!",
-          snackPosition: SnackPosition.TOP,
-          snackStyle: SnackStyle.FLOATING,
-          backgroundColor: Colors.red.withValues(alpha: 0.9),
-          colorText: Colors.white,
-          margin: EdgeInsets.all(10),
-          duration: Duration(seconds: 3),
-          borderRadius: 8,
-          icon: Icon(Icons.error, color: Colors.white),
-        );
+        AppSnack.error("Email is already exist, please try another email!");
 
         return false;
       } else {
@@ -239,18 +228,7 @@ class RemoteAuthDataSource {
         SharedPreferences prefs = await SharedPreferences.getInstance();
         prefs.setString('user_uid', result.user?.uid ?? '');
         prefs.setString('user_email', paylaod['email']);
-        Get.snackbar(
-          "Success",
-          "add user successfully!",
-          snackPosition: SnackPosition.TOP,
-          snackStyle: SnackStyle.FLOATING,
-          backgroundColor: Colors.green.withValues(alpha: 0.9),
-          colorText: Colors.white,
-          margin: EdgeInsets.all(10),
-          duration: Duration(seconds: 3),
-          borderRadius: 8,
-          icon: Icon(Icons.check_circle, color: Colors.white),
-        );
+        AppSnack.success("Add user successfully!");
 
         await Get.put(UserController(), permanent: true);
         // UserController.to.userModel = result;
@@ -307,18 +285,7 @@ class RemoteAuthDataSource {
         );
         return user;
       } else {
-        Get.snackbar(
-          "Error",
-          "Email or password is incorrect!",
-          snackPosition: SnackPosition.TOP,
-          snackStyle: SnackStyle.FLOATING,
-          backgroundColor: Colors.red.withValues(alpha: 0.9),
-          colorText: Colors.white,
-          margin: EdgeInsets.all(10),
-          duration: Duration(seconds: 3),
-          borderRadius: 8,
-          icon: Icon(Icons.error, color: Colors.white),
-        );
+        AppSnack.error("Email or password is incorrect!");
 
         return null;
       }
@@ -426,18 +393,7 @@ class RemoteAuthDataSource {
           .get();
 
       if (querySnapshot.docs.isEmpty) {
-        Get.snackbar(
-          "Error",
-          "User not found!",
-          snackPosition: SnackPosition.TOP,
-          snackStyle: SnackStyle.FLOATING,
-          backgroundColor: Colors.red.withValues(alpha: 0.9),
-          colorText: Colors.white,
-          margin: EdgeInsets.all(10),
-          duration: Duration(seconds: 3),
-          borderRadius: 8,
-          icon: Icon(Icons.error, color: Colors.white),
-        );
+        AppSnack.error("User not found!");
 
         return null;
       }

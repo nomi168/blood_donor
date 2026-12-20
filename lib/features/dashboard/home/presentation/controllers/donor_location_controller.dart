@@ -1,3 +1,5 @@
+import 'package:blood_donor/core/theme/app_theme.dart';
+import 'package:blood_donor/common/ui/feedback.dart';
 import 'dart:async';
 import 'dart:convert';
 import 'dart:math';
@@ -18,8 +20,7 @@ import 'package:googleapis_auth/auth_io.dart' as auth;
 import 'package:http/http.dart' as http;
 import 'package:shared_preferences/shared_preferences.dart';
 
-class DonorLocationController extends GetxController
-    with GetSingleTickerProviderStateMixin {
+class DonorLocationController extends GetxController {
   final DonateAcceptModel payload;
   final Completer<GoogleMapController> mapController;
   DonorLocationController({required this.payload, required this.mapController});
@@ -48,8 +49,6 @@ class DonorLocationController extends GetxController
   var totalDuration = ''.obs;
   var isTrafficEnabled = true.obs;
   var isNavigating = false.obs;
-  late AnimationController animationController;
-  late Animation<Color?> colorAnimation;
   int tapCount = 0;
   int tapCountReceived = 0;
   var isNextProcess = false.obs;
@@ -57,20 +56,13 @@ class DonorLocationController extends GetxController
   @override
   Future<void> onInit() async {
     super.onInit();
-    animationController = AnimationController(
-      vsync: this,
-      duration: const Duration(milliseconds: 800),
-    )..repeat(reverse: true);
 
-    colorAnimation = ColorTween(
-      begin: Colors.green,
-      end: Colors.green.withValues(alpha: .3),
-    ).animate(animationController);
     if (!mapController.isCompleted) {
       controllers = mapController;
     } else {
       controllers = Completer<GoogleMapController>();
     }
+    startListeningToNextProcess(payload.id);
     await showPath(payload.location);
 
     // getCurrentLocation();
@@ -79,7 +71,6 @@ class DonorLocationController extends GetxController
   @override
   void onClose() {
     positionStream?.cancel();
-    animationController.dispose();
     nextProcessSub?.cancel();
     super.onClose();
   }
@@ -104,8 +95,8 @@ class DonorLocationController extends GetxController
   void startListeningToNextProcess(String id) {
     nextProcessSub = checkIsNextProcessRealTime(id).listen((value) {
       isNextProcess.value = value;
-    });
-    update();
+      update();
+    }, onError: (e) => logError('Error listening to donation status: $e'));
   }
 
   Future<void> showPath(String takerAddress) async {
@@ -115,7 +106,7 @@ class DonorLocationController extends GetxController
         desiredAccuracy: LocationAccuracy.high,
       );
 
-      const apiKey = "AIzaSyAn6fh8krl1H-wflk6gHJ2aWoFEGAuaseI";
+      const apiKey = "AIzaSyC0t7rU7N_NM5EJDsRAVpVYZrYWmUWwmPY";
       final url =
           "https://maps.googleapis.com/maps/api/geocode/json?latlng=${position.latitude},${position.longitude}&key=$apiKey";
 
@@ -147,16 +138,16 @@ class DonorLocationController extends GetxController
         circleId: const CircleId('CurrentLocationCircle'),
         center: takerLatLng,
         radius: 19,
-        fillColor: Colors.blue.withValues(alpha: .3),
-        strokeColor: Colors.blue,
+        fillColor: AppColors.ink.withValues(alpha: .3),
+        strokeColor: AppColors.ink,
         strokeWidth: 3,
       ));
       circles.add(Circle(
         circleId: const CircleId('DestinationCircle'),
         center: donorLatLng,
         radius: 20,
-        fillColor: Colors.green.withValues(alpha: .3),
-        strokeColor: Colors.green,
+        fillColor: AppColors.red.withValues(alpha: .3),
+        strokeColor: AppColors.red,
         strokeWidth: 3,
       ));
 
@@ -210,8 +201,8 @@ class DonorLocationController extends GetxController
         circleId: const CircleId('CurrentLocationCircle'),
         center: takerLatLng,
         radius: 100,
-        fillColor: Colors.blue.withValues(alpha: .3),
-        strokeColor: Colors.blue,
+        fillColor: AppColors.ink.withValues(alpha: .3),
+        strokeColor: AppColors.ink,
         strokeWidth: 6,
       ));
 
@@ -235,17 +226,7 @@ class DonorLocationController extends GetxController
       // ✅ Arrived condition
       if (distanceInKm < 0.10) {
         positionStream?.cancel();
-        Get.snackbar(
-          "Arrived",
-          "You have reached the donor location!",
-          snackPosition: SnackPosition.TOP,
-          backgroundColor: Colors.green.withValues(alpha: 0.9),
-          colorText: Colors.white,
-          margin: const EdgeInsets.all(10),
-          duration: const Duration(seconds: 3),
-          borderRadius: 8,
-          icon: const Icon(Icons.check_circle, color: Colors.white),
-        );
+        AppSnack.success("You have reached the donor location!", title: "Arrived");
 
         final prefs = await SharedPreferences.getInstance();
         bool isReceive = prefs.getBool('ID_${payload.id}') ?? false;
@@ -280,7 +261,7 @@ class DonorLocationController extends GetxController
   /// Update the route dynamically with duration and path
   Future<void> _updateRoute(LatLng from, LatLng to) async {
     try {
-      const String apiKey = "AIzaSyAn6fh8krl1H-wflk6gHJ2aWoFEGAuaseI";
+      const String apiKey = "AIzaSyC0t7rU7N_NM5EJDsRAVpVYZrYWmUWwmPY";
       String url = "https://maps.googleapis.com/maps/api/directions/json?"
           "origin=${from.latitude},${from.longitude}"
           "&destination=${to.latitude},${to.longitude}"
@@ -316,7 +297,7 @@ class DonorLocationController extends GetxController
         polylines.clear();
         polylines.add(Polyline(
           polylineId: const PolylineId('DynamicPath'),
-          color: Colors.blue.shade600,
+          color: AppColors.red,
           width: 6,
           points: polylineCoordinates,
         ));
@@ -391,8 +372,8 @@ class DonorLocationController extends GetxController
   //       circleId: const CircleId('CurrentLocationCircle'),
   //       center: LatLng(position.latitude, position.longitude),
   //       radius: 40.0,
-  //       fillColor: Colors.blue.withValues(alpha: 0.3),
-  //       strokeColor: Colors.blue,
+  //       fillColor: AppColors.ink.withValues(alpha: 0.3),
+  //       strokeColor: AppColors.ink,
   //       strokeWidth: 10,
   //     ));
 

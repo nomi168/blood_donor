@@ -1,5 +1,6 @@
 import 'dart:io';
 
+import 'package:blood_donor/common/ui/ui.dart';
 import 'package:blood_donor/core/constants.dart';
 import 'package:blood_donor/core/utils/api_response.dart';
 import 'package:blood_donor/features/auth/domain/auth_repository.dart';
@@ -29,9 +30,9 @@ class SignupController extends GetxController {
   String selectedIndex = '';
   List<String> nomi1 = ['A+', 'B+', 'O+', 'AB+', 'A-', 'B-', 'O-', 'AB-'];
   String selectedIndex1 = '';
-  late final phone;
-  bool obscureText = false;
-  bool obscureText1 = false;
+  String phone = '';
+  bool isPakistanNumber = true;
+  bool obscureText = true;
   final hasNumber = RegExp(r'[0-9]');
   final hasSpecialChar = RegExp(r'[!@#\$&*~%^()_+\-=\[\]{};:\\|,.<>\/?]');
 
@@ -64,18 +65,7 @@ class SignupController extends GetxController {
             image = compressedFile;
             update();
           } else {
-            Get.snackbar(
-              "Invalid Image",
-              "Please upload an image containing a human face",
-              snackPosition: SnackPosition.TOP,
-              snackStyle: SnackStyle.FLOATING,
-              backgroundColor: Colors.red.withValues(alpha: 0.9),
-              colorText: Colors.white,
-              margin: EdgeInsets.all(10),
-              duration: Duration(seconds: 3),
-              borderRadius: 8,
-              icon: Icon(Icons.error, color: Colors.white),
-            );
+            AppSnack.error('Please use a photo that clearly shows your face.');
           }
 
           update();
@@ -87,18 +77,7 @@ class SignupController extends GetxController {
           image = File(pickedFile.path);
           update();
         } else {
-          Get.snackbar(
-            "Invalid Image",
-            "Please upload an image containing a human face",
-            snackPosition: SnackPosition.TOP,
-            snackStyle: SnackStyle.FLOATING,
-            backgroundColor: Colors.red.withValues(alpha: 0.9),
-            colorText: Colors.white,
-            margin: EdgeInsets.all(10),
-            duration: Duration(seconds: 3),
-            borderRadius: 8,
-            icon: Icon(Icons.error, color: Colors.white),
-          );
+          AppSnack.error('Please use a photo that clearly shows your face.');
         }
         update();
       }
@@ -130,31 +109,34 @@ class SignupController extends GetxController {
   }
 
   void _showFileSizeExceededMessage() {
-    ScaffoldMessenger.of(navigatorKey.currentContext!).showSnackBar(
-      SnackBar(
-        content: Text('File size exceeds 1MB.'),
-      ),
-    );
+    AppSnack.error('This photo is too large. Please choose a smaller one.');
   }
 
   Future<void> showPickerOptions(BuildContext context) async {
     showModalBottomSheet(
       context: context,
-      builder: (context) => Container(
-        padding: EdgeInsets.all(16),
-        child: Wrap(
-          children: [
-            ListTile(
-              leading: Icon(Icons.camera_alt),
-              title: Text('Camera'),
-              onTap: () => getImage(ImageSource.camera),
-            ),
-            ListTile(
-              leading: Icon(Icons.photo_library),
-              title: Text('Gallery'),
-              onTap: () => getImage(ImageSource.gallery),
-            ),
-          ],
+      builder: (context) => SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(20, 24, 20, 16),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const Text('Add your photo', style: AppText.title),
+              const SizedBox(height: 4),
+              Text('Your face has to be clearly visible.',
+                  style: AppText.body.copyWith(color: AppColors.inkSoft)),
+              const SizedBox(height: 14),
+              MenuRow(
+                  icon: Icons.photo_camera_outlined,
+                  title: 'Take a photo',
+                  onTap: () => getImage(ImageSource.camera)),
+              MenuRow(
+                  icon: Icons.photo_library_outlined,
+                  title: 'Choose from gallery',
+                  onTap: () => getImage(ImageSource.gallery)),
+            ],
+          ),
         ),
       ),
     );

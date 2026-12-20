@@ -1,12 +1,8 @@
-// ignore_for_file: file_names
-
-import 'package:blood_donor/core/constants.dart';
+import 'package:blood_donor/common/ui/ui.dart';
 import 'package:blood_donor/features/dashboard/menus/presentation/controllers/invite_controller.dart';
-import 'package:blood_donor/features/dashboard/menus/presentation/screens/menu_setting_screen.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_contacts/flutter_contacts.dart';
 import 'package:get/get.dart';
-import 'package:sizer/sizer.dart';
 
 class InviteScreen extends StatelessWidget {
   const InviteScreen({super.key});
@@ -14,122 +10,60 @@ class InviteScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: Colors.white,
-      body: GetBuilder<InviteController>(
-        init: InviteController(),
-        builder: (controller) {
-          return Column(children: [
-            SizedBox(
-              height: 20,
-            ),
-            Row(
-              children: [
-                Container(
-                  margin: EdgeInsets.fromLTRB(3.w, 0.h, 0, 0),
-                  child: IconButton(
-                    icon: const Icon(
-                      Icons.arrow_back_ios,
-                      size: 27,
-                      color: Colors.black54,
-                    ),
-                    onPressed: () {
-                      Navigator.pop(
-                        context,
-                        PageRouteBuilder(
-                          pageBuilder:
-                              (context, animation, secondaryAnimation) {
-                            return const MenuSettingScreen();
-                          },
-                          transitionDuration: const Duration(microseconds: 100),
-                          transitionsBuilder:
-                              (context, animation, secondaryAnimation, child) {
-                            const begin =
-                                Offset(-10.0, 0.0); // slide in from the left
-                            const end = Offset.zero;
-                            const curve = Curves.easeInOutQuart;
-
-                            var tween = Tween(begin: begin, end: end)
-                                .chain(CurveTween(curve: curve));
-                            var offsetAnimation = animation.drive(tween);
-
-                            return SlideTransition(
-                              position: offsetAnimation,
-                              child: child,
-                            );
-                          },
-                        ),
-                      );
-                    },
-                  ),
-                ),
-                Spacer(),
-                Text(
-                  'Invite',
-                  style: TextStyle(
-                      fontSize: 20.sp,
-                      fontWeight: FontWeight.bold,
-                      color: Colors.black54),
-                ),
-                SizedBox(
-                  width: 50,
-                ),
-                Spacer()
-              ],
-            ),
+      appBar: const AppTopBar('Invite by SMS'),
+      body: SafeArea(
+        child: GetBuilder<InviteController>(
+          init: InviteController(),
+          builder: (controller) => Column(children: [
             Padding(
-              padding: EdgeInsets.symmetric(horizontal: 10),
+              padding: const EdgeInsets.fromLTRB(20, 8, 20, 12),
               child: TextField(
-                onChanged: (value) => controller.filterContacts(value),
-                decoration: InputDecoration(
-                  hintText: 'Search Contacts',
-                  prefixIcon: Icon(Icons.search),
-                  border: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(10.0),
-                  ),
-                ),
+                onChanged: controller.filterContacts,
+                textInputAction: TextInputAction.search,
+                style: AppText.body,
+                decoration: appInputDecoration(
+                    hint: 'Search contacts', icon: Icons.search_rounded),
               ),
             ),
             Expanded(
-              child: controller.filteredContacts.isEmpty &&
-                      controller.isLoading == false
-                  ? Center(child: Text('No contacts found'))
-                  : controller.isLoading == true
-                      ? Center(
-                          child: CircularProgressIndicator(
-                          color: PRIMARY_COLOR,
-                          strokeWidth: 3,
-                        ))
-                      : ListView.builder(
+              child: controller.isLoading
+                  ? const SkeletonList(itemHeight: 68)
+                  : controller.filteredContacts.isEmpty
+                      ? const EmptyView(
+                          title: 'No contacts to show',
+                          message:
+                              'Allow the app to see your contacts, or try another name.')
+                      : ListView.separated(
+                          padding: const EdgeInsets.fromLTRB(20, 4, 20, 24),
                           itemCount: controller.filteredContacts.length,
-                          itemBuilder: (context, index) {
-                            Contact contact =
+                          separatorBuilder: (_, __) =>
+                              const Divider(height: 1, indent: 64),
+                          itemBuilder: (_, index) {
+                            final Contact contact =
                                 controller.filteredContacts[index];
-                            return Container(
-                              margin: EdgeInsets.symmetric(
-                                  horizontal: 10, vertical: 5),
-                              decoration: BoxDecoration(
-                                  border: Border.all(color: Colors.black12),
-                                  color: Colors.grey.shade100,
-                                  borderRadius: BorderRadius.circular(6)),
-                              child: ListTile(
-                                title: Text(contact.displayName),
-                                subtitle: Text(contact.phones.isNotEmpty
-                                    ? contact.phones.first.number
-                                    : 'No Phone Number'),
-                                trailing: IconButton(
-                                  icon: Icon(Icons.message),
-                                  onPressed: contact.phones.isNotEmpty
-                                      ? () => controller
-                                          .sendSMS(contact.phones.first.number)
-                                      : null,
-                                ),
+                            final String? number =
+                                contact.phones.firstOrNull?.number;
+                            return Padding(
+                              padding: const EdgeInsets.symmetric(vertical: 12),
+                              child: PersonHeader(
+                                name: contact.displayName,
+                                caption: number ?? 'No phone number',
+                                avatarSize: 48,
+                                trailing: number == null
+                                    ? null
+                                    : AppButton('Invite',
+                                        compact: true,
+                                        expand: false,
+                                        style: AppButtonStyle.soft,
+                                        onPressed: () =>
+                                            controller.sendSMS(number)),
                               ),
                             );
                           },
                         ),
             ),
-          ]);
-        },
+          ]),
+        ),
       ),
     );
   }

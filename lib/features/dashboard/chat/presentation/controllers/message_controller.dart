@@ -1,3 +1,5 @@
+import 'package:blood_donor/features/auth/presentation/controllers/user_controller.dart';
+import 'package:blood_donor/common/ui/feedback.dart';
 import 'dart:convert';
 
 import 'package:blood_donor/core/utils/api_response.dart';
@@ -20,7 +22,6 @@ class MessageController extends GetxController {
   final ScrollController scrollController = ScrollController();
   final TextEditingController message = TextEditingController();
   final FocusNode nosw = FocusNode();
-  DateTime now = DateTime.now();
   bool useractive = false;
 
   int latestMessageId = 0;
@@ -40,12 +41,16 @@ class MessageController extends GetxController {
   }
 
   Future<void> openWhatsApp(String number) async {
-    Uri uri = Uri.parse("https://wa.me/$number");
-
-    if (await canLaunchUrl(uri)) {
-      await launchUrl(uri, mode: LaunchMode.externalApplication);
-    } else {
-      throw "Could not launch WhatsApp";
+    // WhatsApp needs the country code: 0300... becomes 92300...
+    final String digits = number.replaceAll(RegExp(r'\D'), '');
+    final String full = digits.startsWith('00')
+        ? digits.substring(2)
+        : digits.startsWith('0')
+            ? '92${digits.substring(1)}'
+            : digits;
+    if (!await launchUrl(Uri.parse('https://wa.me/$full'),
+        mode: LaunchMode.externalApplication)) {
+      AppSnack.error('WhatsApp could not be opened.');
     }
   }
 
@@ -58,7 +63,9 @@ class MessageController extends GetxController {
     if (querySnapshot.docs.isNotEmpty) {
       DocumentSnapshot userDoc = querySnapshot.docs.first;
       String deviceToken = userDoc['deviceToken'];
-      String name = userDoc['firstname'] + " " + userDoc['lastname'];
+      // userDoc is the person being told, the message is from this user
+      final sender = UserController.to.userModel!;
+      String name = '${sender.firstname} ${sender.lastname}';
 
       var data = {
         'message': {

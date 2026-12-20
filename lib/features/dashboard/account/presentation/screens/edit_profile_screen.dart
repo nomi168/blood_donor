@@ -1,4 +1,4 @@
-import 'package:blood_donor/core/validate_test_field.dart';
+import 'package:blood_donor/common/ui/ui.dart';
 import 'package:blood_donor/features/auth/data/models/user_model.dart';
 import 'package:blood_donor/features/auth/presentation/controllers/user_controller.dart';
 import 'package:blood_donor/features/dashboard/account/presentation/controllers/edit_profile_controller.dart';
@@ -6,333 +6,144 @@ import 'package:blood_donor/features/dashboard/home/presentation/screens/dashboa
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:image_picker/image_picker.dart';
-import 'package:sizer/sizer.dart';
 
 class EditProfileScreen extends StatelessWidget {
   final UserModel model;
-
   const EditProfileScreen({super.key, required this.model});
-  @override
-  Widget build(BuildContext context) {
-    return Scaffold(
-        backgroundColor: Colors.white,
-        body: SafeArea(
-          child: GetBuilder<EditProfileController>(
-            init: EditProfileController(payload: model),
-            builder: (controller) {
-              return SingleChildScrollView(
-                child: Column(
-                  children: [
-                    SizedBox(
-                      height: 20,
-                    ),
 
-                    /// Profile Image Section
-                    Center(
-                      child: Stack(
-                        alignment: Alignment.bottomRight,
-                        children: [
-                          /// Profile Picture
-                          CircleAvatar(
-                            radius: 60,
-                            backgroundColor: Colors.grey.shade200,
-                            backgroundImage: controller.image != null
-                                ? FileImage(controller.image!)
-                                : NetworkImage(model.image)
-                                    as ImageProvider<Object>?,
-                          ),
-
-                          /// + Icon Overlay
-                          Positioned(
-                            bottom: 0,
-                            right: 4,
-                            child: GestureDetector(
-                              onTap: () {
-                                _showImagePicker(context, controller);
-                              },
-                              child: CircleAvatar(
-                                radius: 20,
-                                backgroundColor: Colors.red,
-                                child: Icon(Icons.add,
-                                    color: Colors.white, size: 22),
-                              ),
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-
-                    SizedBox(height: 2.h),
-
-                    /// First Name
-                    _buildTextField(
-                      controller: controller.fname,
-                      label: "First Name",
-                      validator: validateFirstName,
-                    ),
-
-                    /// Last Name
-                    _buildTextField(
-                      controller: controller.lname,
-                      label: "Last Name",
-                      validator: validateLastName,
-                    ),
-
-                    /// Location
-                    _buildTextField(
-                      controller: controller.location,
-                      label: "Location",
-                      validator: validateLocation,
-                    ),
-
-                    /// Blood Group Dropdown
-                    Padding(
-                      padding: EdgeInsets.fromLTRB(5.w, 2.4.h, 5.w, 0),
-                      child: Material(
-                        elevation: 2.5,
-                        color: Colors.white,
-                        borderRadius: BorderRadius.circular(10),
-                        child: DropdownButtonFormField(
-                          decoration: InputDecoration(
-                            contentPadding: EdgeInsets.symmetric(
-                                horizontal: 16.0, vertical: 14.0),
-                            labelText: "Blood Group",
-                            labelStyle:
-                                TextStyle(fontSize: 15, color: Colors.black54),
-                            border: OutlineInputBorder(
-                              borderRadius: BorderRadius.circular(10),
-                              borderSide: BorderSide.none,
-                            ),
-                          ),
-                          items: controller.bloodGroup
-                              .map((e) =>
-                                  DropdownMenuItem(value: e, child: Text(e)))
-                              .toList(),
-                          validator: validateBlood,
-                          onChanged: (v) {
-                            controller.selectedBloodGroup = v!;
-                            controller.update();
-                          },
-                        ),
-                      ),
-                    ),
-
-                    /// Update Button
-                    Container(
-                      width: double.infinity,
-                      margin:
-                          EdgeInsets.symmetric(horizontal: 20, vertical: 25),
-                      child: ElevatedButton(
-                        onPressed: () async {
-                          if (controller.fname.text.isEmpty) {
-                            Get.snackbar(
-                              "Error",
-                              "please enter first name",
-                              snackPosition: SnackPosition.TOP,
-                              snackStyle: SnackStyle.FLOATING,
-                              backgroundColor:
-                                  Colors.red.withValues(alpha: 0.9),
-                              colorText: Colors.white,
-                              margin: EdgeInsets.all(10),
-                              duration: Duration(seconds: 3),
-                              borderRadius: 8,
-                              icon: Icon(Icons.error, color: Colors.white),
-                            );
-
-                            return;
-                          }
-                          if (controller.lname.text.isEmpty) {
-                            Get.snackbar(
-                              "Error",
-                              "please enter last name",
-                              snackPosition: SnackPosition.TOP,
-                              snackStyle: SnackStyle.FLOATING,
-                              backgroundColor:
-                                  Colors.red.withValues(alpha: 0.9),
-                              colorText: Colors.white,
-                              margin: EdgeInsets.all(10),
-                              duration: Duration(seconds: 3),
-                              borderRadius: 8,
-                              icon: Icon(Icons.error, color: Colors.white),
-                            );
-
-                            return;
-                          }
-                          if (controller.location.text.isEmpty) {
-                            Get.snackbar(
-                              "Error",
-                              "please enter location",
-                              snackPosition: SnackPosition.TOP,
-                              snackStyle: SnackStyle.FLOATING,
-                              backgroundColor:
-                                  Colors.red.withValues(alpha: 0.9),
-                              colorText: Colors.white,
-                              margin: EdgeInsets.all(10),
-                              duration: Duration(seconds: 3),
-                              borderRadius: 8,
-                              icon: Icon(Icons.error, color: Colors.white),
-                            );
-
-                            return;
-                          }
-                          if (controller.selectedBloodGroup == "" ||
-                              controller.selectedBloodGroup.trim().isEmpty) {
-                            Get.snackbar(
-                              "Error",
-                              "Please select a blood group.",
-                              snackPosition: SnackPosition.TOP,
-                              snackStyle: SnackStyle.FLOATING,
-                              backgroundColor:
-                                  Colors.red.withValues(alpha: 0.9),
-                              colorText: Colors.white,
-                              margin: EdgeInsets.all(10),
-                              duration: Duration(seconds: 3),
-                              borderRadius: 8,
-                              icon: Icon(Icons.error, color: Colors.white),
-                            );
-
-                            return;
-                          }
-
-                          Map<String, dynamic> payload = {
-                            'firstname': controller.fname.text.trim(),
-                            'lastname': controller.lname.text.trim(),
-                            'location': controller.location.text.trim(),
-                            'bloodgroup': controller.selectedBloodGroup,
-                            'image': controller.image == null ||
-                                    controller.image!.path.isEmpty
-                                ? model.image
-                                : controller.image!.path,
-                          };
-
-                          UserModel? result = await controller.updateProfile(payload);
-                          if (result!=null) {
-                            Get.snackbar(
-                              "Success",
-                              "update profile successfully",
-                              snackPosition: SnackPosition.TOP,
-                              snackStyle: SnackStyle.FLOATING,
-                              backgroundColor:
-                                  Colors.green.withValues(alpha: 0.9),
-                              colorText: Colors.white,
-                              margin: EdgeInsets.all(10),
-                              duration: Duration(seconds: 3),
-                              borderRadius: 8,
-                              icon:
-                                  Icon(Icons.check_circle, color: Colors.white),
-                            );
-
-                            UserController.to.userModel = result;
-                            UserController.to.update();
-                         
-                            // UserController.to.onInit();
-
-                            Get.offAll(() => Dashboard());
-                          }
-                        },
-                        style: ElevatedButton.styleFrom(
-                          backgroundColor: const Color(0xFFDE0A1E),
-                          padding: EdgeInsets.symmetric(vertical: 15),
-                          shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(12),
-                          ),
-                          elevation: 4,
-                        ),
-                        child: Text(
-                          "Update Profile",
-                          style: TextStyle(
-                            fontSize: 16.sp,
-                            fontWeight: FontWeight.bold,
-                            color: Colors.white,
-                          ),
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-              );
-
-              /// Reusable TextField Widget
-            },
-          ),
-        ));
-  }
-
-  Widget _buildTextField({
-    required TextEditingController controller,
-    required String label,
-    String? Function(String?)? validator,
-  }) {
-    return Padding(
-      padding: EdgeInsets.fromLTRB(5.w, 2.2.h, 5.w, 0),
-      child: Material(
-        elevation: 2.5,
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(10),
-        child: TextFormField(
-          controller: controller,
-          validator: validator,
-          decoration: InputDecoration(
-            labelText: label,
-            labelStyle: TextStyle(fontSize: 15, color: Colors.black54),
-            contentPadding:
-                EdgeInsets.symmetric(horizontal: 16.0, vertical: 14.0),
-            border: OutlineInputBorder(
-              borderRadius: BorderRadius.circular(10),
-              borderSide: BorderSide.none,
-            ),
+  Future<void> _choosePhoto(
+      BuildContext context, EditProfileController controller) async {
+    final ImageSource? source = await showModalBottomSheet<ImageSource>(
+      context: context,
+      builder: (sheet) => SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(20, 28, 20, 16),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text('Change your photo', style: AppText.title),
+              const SizedBox(height: 12),
+              MenuRow(
+                  icon: Icons.photo_camera_outlined,
+                  title: 'Take a photo',
+                  onTap: () => Navigator.pop(sheet, ImageSource.camera)),
+              MenuRow(
+                  icon: Icons.photo_library_outlined,
+                  title: 'Choose from gallery',
+                  onTap: () => Navigator.pop(sheet, ImageSource.gallery)),
+            ],
           ),
         ),
       ),
     );
+    if (source != null) controller.getImage(source);
   }
 
-  void _showImagePicker(BuildContext context, controller) {
-    showModalBottomSheet(
-      context: context,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+  Future<void> _save(EditProfileController controller) async {
+    if (controller.fname.text.trim().isEmpty) {
+      return AppSnack.info('Enter your first name.');
+    }
+    if (controller.lname.text.trim().isEmpty) {
+      return AppSnack.info('Enter your last name.');
+    }
+    if (controller.location.text.trim().isEmpty) {
+      return AppSnack.info('Enter your address.');
+    }
+    if (controller.selectedBloodGroup.trim().isEmpty) {
+      return AppSnack.info('Choose your blood group.');
+    }
+    final UserModel? result = await controller.updateProfile({
+      'firstname': controller.fname.text.trim(),
+      'lastname': controller.lname.text.trim(),
+      'location': controller.location.text.trim(),
+      'bloodgroup': controller.selectedBloodGroup,
+      'image': controller.image == null || controller.image!.path.isEmpty
+          ? model.image
+          : controller.image!.path,
+    });
+    if (result == null) return;
+    UserController.to.userModel = result;
+    UserController.to.update();
+    AppSnack.success('Your profile has been updated.');
+    Get.offAll(() => Dashboard());
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: const AppTopBar('Edit profile'),
+      body: SafeArea(
+        child: GetBuilder<EditProfileController>(
+          init: EditProfileController(payload: model),
+          builder: (controller) => Column(children: [
+            Expanded(
+              child: ListView(
+                padding: const EdgeInsets.fromLTRB(20, 12, 20, 24),
+                children: [
+                  Center(
+                    child: Pressable(
+                      semanticLabel: 'Change your photo',
+                      onTap: () => _choosePhoto(context, controller),
+                      child: Stack(clipBehavior: Clip.none, children: [
+                        DropAvatar(
+                            url: model.image,
+                            image: controller.image == null
+                                ? null
+                                : FileImage(controller.image!),
+                            name: '${model.firstname} ${model.lastname}',
+                            size: 124),
+                        const Positioned(
+                          right: -6,
+                          bottom: -2,
+                          child: DropIcon(Icons.photo_camera_outlined,
+                              size: 42, filled: true),
+                        ),
+                      ]),
+                    ),
+                  ),
+                  const SizedBox(height: 30),
+                  AppField(
+                      label: 'First name',
+                      icon: Icons.person_outline_rounded,
+                      controller: controller.fname,
+                      textCapitalization: TextCapitalization.words,
+                      textInputAction: TextInputAction.next),
+                  const SizedBox(height: 18),
+                  AppField(
+                      label: 'Last name',
+                      icon: Icons.person_outline_rounded,
+                      controller: controller.lname,
+                      textCapitalization: TextCapitalization.words,
+                      textInputAction: TextInputAction.next),
+                  const SizedBox(height: 18),
+                  AppField(
+                      label: 'Address',
+                      icon: Icons.location_on_outlined,
+                      controller: controller.location,
+                      helper: 'Include the city. It decides which requests you see.',
+                      textCapitalization: TextCapitalization.words),
+                  const SizedBox(height: 22),
+                  Text('Blood group', style: AppText.label),
+                  const SizedBox(height: 10),
+                  BloodGroupPicker(
+                    selected: controller.selectedBloodGroup,
+                    onSelected: (group) {
+                      controller.selectedBloodGroup = group;
+                      controller.update();
+                    },
+                  ),
+                ],
+              ),
+            ),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(20, 8, 20, 16),
+              child: AppButton('Save changes',
+                  onPressed: () => _save(controller)),
+            ),
+          ]),
+        ),
       ),
-      builder: (context) {
-        return Padding(
-          padding: const EdgeInsets.symmetric(vertical: 20),
-          child: Row(
-            mainAxisAlignment: MainAxisAlignment.spaceEvenly,
-            children: [
-              Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  IconButton(
-                    icon: Icon(Icons.camera_alt, size: 30, color: Colors.red),
-                    onPressed: () {
-                      Navigator.pop(context);
-                      controller.getImage(ImageSource.camera);
-                    },
-                  ),
-                  Text("Camera",
-                      style:
-                          TextStyle(fontSize: 14, fontWeight: FontWeight.w500)),
-                ],
-              ),
-              Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  IconButton(
-                    icon: Icon(Icons.photo, size: 30, color: Colors.blue),
-                    onPressed: () {
-                      Navigator.pop(context);
-                      controller.getImage(ImageSource.gallery);
-                    },
-                  ),
-                  Text("Gallery",
-                      style:
-                          TextStyle(fontSize: 14, fontWeight: FontWeight.w500)),
-                ],
-              ),
-            ],
-          ),
-        );
-      },
     );
   }
 }

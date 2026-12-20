@@ -1,3 +1,5 @@
+import 'package:blood_donor/core/theme/app_theme.dart';
+import 'package:blood_donor/common/ui/feedback.dart';
 import 'dart:async';
 import 'dart:convert';
 import 'package:blood_donor/core/constants.dart';
@@ -5,7 +7,6 @@ import 'package:blood_donor/core/utils/api_response.dart';
 import 'package:blood_donor/features/dashboard/home/data/models/donor_accept_model.dart';
 import 'package:blood_donor/features/dashboard/home/data/models/donor_update_location_model.dart';
 import 'package:blood_donor/features/dashboard/home/domain/home_repository.dart';
-import 'package:blood_donor/features/dashboard/home/presentation/controllers/taker_anaylsis_controller.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_easyloading/flutter_easyloading.dart';
 import 'package:geocoding/geocoding.dart';
@@ -102,8 +103,8 @@ class TakerReachController extends GetxController {
       circleId: const CircleId('DestinationCircle'),
       center: donorLatLng,
       radius: 20,
-      fillColor: Colors.green.withValues(alpha: .3),
-      strokeColor: Colors.green,
+      fillColor: AppColors.red.withValues(alpha: .3),
+      strokeColor: AppColors.red,
       strokeWidth: 6,
     ));
 
@@ -147,16 +148,16 @@ class TakerReachController extends GetxController {
         circleId: const CircleId('CurrentLocationCircle'),
         center: takerLatLng,
         radius: 15,
-        fillColor: Colors.blue.withValues(alpha: .3),
-        strokeColor: Colors.blue,
+        fillColor: AppColors.ink.withValues(alpha: .3),
+        strokeColor: AppColors.ink,
         strokeWidth: 6,
       ));
       circles.add(Circle(
         circleId: const CircleId('DestinationCircle'),
         center: donorLatLng,
         radius: 15,
-        fillColor: Colors.green.withValues(alpha: .3),
-        strokeColor: Colors.green,
+        fillColor: AppColors.red.withValues(alpha: .3),
+        strokeColor: AppColors.red,
         strokeWidth: 6,
       ));
 
@@ -206,8 +207,8 @@ class TakerReachController extends GetxController {
         circleId: const CircleId('CurrentLocationCircle'),
         center: takerLatLng,
         radius: 100,
-        fillColor: Colors.blue.withValues(alpha: .3),
-        strokeColor: Colors.blue,
+        fillColor: AppColors.ink.withValues(alpha: .3),
+        strokeColor: AppColors.ink,
         strokeWidth: 6,
       ));
 
@@ -225,20 +226,8 @@ class TakerReachController extends GetxController {
 
       if (distanceInKm < 0.10) {
         positionStream?.cancel();
-        Get.snackbar(
-          "Arrived",
-          "You have reached the donor location!",
-          snackPosition: SnackPosition.TOP,
-          snackStyle: SnackStyle.FLOATING,
-          backgroundColor: Colors.green.withValues(alpha: 0.9),
-          colorText: Colors.white,
-          margin: EdgeInsets.all(10),
-          duration: Duration(seconds: 3),
-          borderRadius: 8,
-          icon: Icon(Icons.check_circle, color: Colors.white),
-        );
+        AppSnack.success("You have reached the donor location!", title: "Arrived");
 
-        TakerAnaylsisController.to.isReceived = true;
         update();
         return;
       }
@@ -250,7 +239,7 @@ class TakerReachController extends GetxController {
 
   Future<void> _updateRoute(LatLng from, LatLng to) async {
     try {
-      const String apiKey = "AIzaSyAn6fh8krl1H-wflk6gHJ2aWoFEGAuaseI";
+      const String apiKey = "AIzaSyC0t7rU7N_NM5EJDsRAVpVYZrYWmUWwmPY";
       String url =
           "https://maps.googleapis.com/maps/api/directions/json?origin=${from.latitude},${from.longitude}&destination=${to.latitude},${to.longitude}&key=$apiKey";
 
@@ -271,7 +260,7 @@ class TakerReachController extends GetxController {
         polylines.clear();
         polylines.add(Polyline(
           polylineId: const PolylineId('DynamicPath'),
-          color: Colors.blue.shade600,
+          color: AppColors.red,
           width: 6,
           points: polylineCoordinates,
         ));
@@ -341,8 +330,8 @@ class TakerReachController extends GetxController {
         circleId: const CircleId('CurrentLocationCircle'),
         center: LatLng(position.latitude, position.longitude),
         radius: 120.0,
-        fillColor: Colors.blue.withValues(alpha: 0.3),
-        strokeColor: Colors.blue,
+        fillColor: AppColors.ink.withValues(alpha: 0.3),
+        strokeColor: AppColors.ink,
         strokeWidth: 10,
       ));
 

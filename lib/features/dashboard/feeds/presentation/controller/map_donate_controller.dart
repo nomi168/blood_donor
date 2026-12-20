@@ -1,3 +1,4 @@
+import 'package:blood_donor/core/theme/app_theme.dart';
 import 'dart:async';
 import 'dart:convert';
 
@@ -58,8 +59,8 @@ class MapDonateController extends GetxController {
         circleId: const CircleId('CurrentLocationCircle'),
         center: LatLng(position.latitude, position.longitude),
         radius: 120.0,
-        fillColor: Colors.blue.withValues(alpha: 0.3),
-        strokeColor: Colors.blue,
+        fillColor: AppColors.ink.withValues(alpha: 0.3),
+        strokeColor: AppColors.ink,
         strokeWidth: 10,
       ));
 
@@ -118,7 +119,7 @@ class MapDonateController extends GetxController {
 
             polylines.add(Polyline(
               polylineId: const PolylineId('Path'),
-              color: Colors.blue.shade500,
+              color: AppColors.red,
               width: 5,
               points: polylineCoordinates,
             ));
@@ -128,16 +129,16 @@ class MapDonateController extends GetxController {
               circleId: const CircleId('CurrentLocationCircle'),
               center: fromLatLng,
               radius: 120.0,
-              fillColor: Colors.blue.withValues(alpha: 0.3),
-              strokeColor: Colors.blue,
+              fillColor: AppColors.ink.withValues(alpha: 0.3),
+              strokeColor: AppColors.ink,
               strokeWidth: 10,
             ));
             circles.add(Circle(
               circleId: const CircleId('DestinationCircle'),
               center: toLatLng,
               radius: 120.0,
-              fillColor: Colors.green.withValues(alpha: 0.3),
-              strokeColor: Colors.green,
+              fillColor: AppColors.red.withValues(alpha: 0.3),
+              strokeColor: AppColors.red,
               strokeWidth: 10,
             ));
             update();
@@ -174,18 +175,7 @@ class MapDonateController extends GetxController {
             double distanceInKm = distance / 1000;
             shortdistance = distanceInKm;
 
-            Get.snackbar(
-              "Success",
-              "Distance: ${distanceInKm.toStringAsFixed(2)} km",
-              snackPosition: SnackPosition.TOP,
-              snackStyle: SnackStyle.FLOATING,
-              backgroundColor: Colors.green.withValues(alpha: 0.9),
-              colorText: Colors.white,
-              margin: EdgeInsets.all(10),
-              duration: Duration(seconds: 3),
-              borderRadius: 8,
-              icon: Icon(Icons.check_circle, color: Colors.white),
-            );
+            update();
           } else {
             logError('No route found');
           }

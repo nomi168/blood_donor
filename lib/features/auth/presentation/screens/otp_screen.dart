@@ -1,3 +1,4 @@
+import 'package:blood_donor/common/ui/feedback.dart';
 import 'package:blood_donor/core/constants.dart';
 import 'package:blood_donor/features/auth/presentation/controllers/otp_controller.dart';
 import 'package:blood_donor/features/auth/presentation/screens/questions_screen.dart';
@@ -112,31 +113,9 @@ class OtpScreen extends StatelessWidget {
                       if (await EmailOTP.sendOTP(
                               email: otpController.email.text.trim()) ==
                           true) {
-                        Get.snackbar(
-                          "Success",
-                          "OTP has been sent",
-                          snackPosition: SnackPosition.TOP,
-                          snackStyle: SnackStyle.FLOATING,
-                          backgroundColor: Colors.green.withValues(alpha: 0.9),
-                          colorText: Colors.white,
-                          margin: EdgeInsets.all(10),
-                          duration: Duration(seconds: 3),
-                          borderRadius: 8,
-                          icon: Icon(Icons.check_circle, color: Colors.white),
-                        );
+                        AppSnack.success("OTP has been sent.");
                       } else {
-                        Get.snackbar(
-                          "Error",
-                          "Oops, OTP send failed",
-                          snackPosition: SnackPosition.TOP,
-                          snackStyle: SnackStyle.FLOATING,
-                          backgroundColor: Colors.red.withValues(alpha: 0.9),
-                          colorText: Colors.white,
-                          margin: EdgeInsets.all(10),
-                          duration: Duration(seconds: 3),
-                          borderRadius: 8,
-                          icon: Icon(Icons.error, color: Colors.white),
-                        );
+                        AppSnack.error("Oops, OTP send failed.");
                       }
                     } catch (e) {
                     } finally {
@@ -222,31 +201,9 @@ class OtpScreen extends StatelessWidget {
                     if (await EmailOTP.sendOTP(
                             email: otpController.email.text.trim()) ==
                         true) {
-                      Get.snackbar(
-                        "Success",
-                        "OTP has been sent",
-                        snackPosition: SnackPosition.TOP,
-                        snackStyle: SnackStyle.FLOATING,
-                        backgroundColor: Colors.green.withValues(alpha: 0.9),
-                        colorText: Colors.white,
-                        margin: EdgeInsets.all(10),
-                        duration: Duration(seconds: 3),
-                        borderRadius: 8,
-                        icon: Icon(Icons.check_circle, color: Colors.white),
-                      );
+                      AppSnack.success("OTP has been sent.");
                     } else {
-                      Get.snackbar(
-                        "Error",
-                        "Oops, OTP send failed",
-                        snackPosition: SnackPosition.TOP,
-                        snackStyle: SnackStyle.FLOATING,
-                        backgroundColor: Colors.red.withValues(alpha: 0.9),
-                        colorText: Colors.white,
-                        margin: EdgeInsets.all(10),
-                        duration: Duration(seconds: 3),
-                        borderRadius: 8,
-                        icon: Icon(Icons.error, color: Colors.white),
-                      );
+                      AppSnack.error("Oops, OTP send failed.");
                     }
                   } catch (e) {
                   } finally {
@@ -263,36 +220,14 @@ class OtpScreen extends StatelessWidget {
                 child: ElevatedButton(
                   onPressed: () async {
                     if (otpController.otp.text.isEmpty) {
-                      Get.snackbar(
-                        "Error",
-                        "enter otp",
-                        snackPosition: SnackPosition.TOP,
-                        snackStyle: SnackStyle.FLOATING,
-                        backgroundColor: Colors.red.withValues(alpha: 0.9),
-                        colorText: Colors.white,
-                        margin: EdgeInsets.all(10),
-                        duration: Duration(seconds: 3),
-                        borderRadius: 8,
-                        icon: Icon(Icons.error, color: Colors.white),
-                      );
+                      AppSnack.error("Enter otp.");
 
                       return;
                     }
                     if (await EmailOTP.verifyOTP(
                             otp: otpController.otp.text.trim()) ==
                         true) {
-                      Get.snackbar(
-                        "Success",
-                        "OTP is verified",
-                        snackPosition: SnackPosition.TOP,
-                        snackStyle: SnackStyle.FLOATING,
-                        backgroundColor: Colors.green.withValues(alpha: 0.9),
-                        colorText: Colors.white,
-                        margin: EdgeInsets.all(10),
-                        duration: Duration(seconds: 3),
-                        borderRadius: 8,
-                        icon: Icon(Icons.check_circle, color: Colors.white),
-                      );
+                      AppSnack.success("OTP is verified.");
 
                       // setState(() {
                       //   otpresult = true;
@@ -338,18 +273,7 @@ class OtpScreen extends StatelessWidget {
                         ),
                       );
                     } else {
-                      Get.snackbar(
-                        "Error",
-                        "OTP is not verify",
-                        snackPosition: SnackPosition.TOP,
-                        snackStyle: SnackStyle.FLOATING,
-                        backgroundColor: Colors.red.withValues(alpha: 0.9),
-                        colorText: Colors.white,
-                        margin: EdgeInsets.all(10),
-                        duration: Duration(seconds: 3),
-                        borderRadius: 8,
-                        icon: Icon(Icons.error, color: Colors.white),
-                      );
+                      AppSnack.error("OTP is not verify.");
                     }
                   },
                   style: ButtonStyle(

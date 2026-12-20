@@ -1,7 +1,5 @@
-
-
+import 'package:blood_donor/common/ui/ui.dart';
 import 'package:flutter/material.dart';
-
 
 class TakerBloodBankScreen extends StatelessWidget {
   const TakerBloodBankScreen({super.key});
@@ -9,62 +7,13 @@ class TakerBloodBankScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: Colors.white,
-      body: SafeArea(
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            // Back Arrow + Title
-            Row(
-              children: [
-                IconButton(
-                  icon: const Icon(Icons.arrow_back, color: Colors.black),
-                  onPressed: () {
-                    Navigator.pop(context);
-                  },
-                ),
-                Spacer(),
-                const Text(
-                  "Blood Donation",
-                  style: TextStyle(
-                    fontSize: 20,
-                    fontWeight: FontWeight.bold,
-                    color: Colors.black87,
-                  ),
-                ),
-                 Spacer(),
-                 SizedBox(width: 30,),
-              ],
-            ),
-
-
-            // Center Image
-            Expanded(
-              child: Center(
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    // Replace with your asset image
-                    Image.asset(
-                      "images/image2.jpeg",
-                      height: 200,
-                      fit: BoxFit.contain,
-                    ),
-                    const SizedBox(height: 20),
-                    const Text(
-                      "Coming Soon",
-                      style: TextStyle(
-                        fontSize: 18,
-                        fontWeight: FontWeight.w500,
-                        color: Colors.grey,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ),
-          ],
-        ),
+      appBar: const AppTopBar('Blood banks'),
+      body: EmptyView(
+        title: 'Coming soon',
+        message:
+            'You will be able to ask blood banks for blood here. Until then, post a request and donors near you will be told.',
+        actionLabel: 'Back to home',
+        onAction: () => Navigator.pop(context),
       ),
     );
   }

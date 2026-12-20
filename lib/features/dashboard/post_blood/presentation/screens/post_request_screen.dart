@@ -1,646 +1,385 @@
-import 'package:blood_donor/common/widgets/text_field_widget.dart';
-import 'package:blood_donor/core/constants.dart';
-import 'package:blood_donor/core/utils/console_logs.dart';
-import 'package:blood_donor/core/validate_test_field.dart';
+import 'package:blood_donor/common/ui/ui.dart';
+import 'package:blood_donor/features/auth/data/models/user_model.dart';
 import 'package:blood_donor/features/auth/presentation/controllers/user_controller.dart';
 import 'package:blood_donor/features/dashboard/post_blood/presentation/controllers/post_request_controller.dart';
 import 'package:blood_donor/features/dashboard/post_blood/presentation/screens/map_request_screen.dart';
-import 'package:dotted_border/dotted_border.dart';
+import 'package:blood_donor/features/dashboard/widgets/request_ticket.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
-import 'package:sizer/sizer.dart';
 
-class PostRequestScreen extends StatelessWidget {
+/// A blood request in three short steps. One drop fills per step.
+class PostRequestScreen extends StatefulWidget {
   final String? blood;
 
-  const PostRequestScreen({super.key, this.blood});
+  /// Step to open on.
+  final int step;
+  const PostRequestScreen({super.key, this.blood, this.step = 0});
+
+  @override
+  State<PostRequestScreen> createState() => _PostRequestScreenState();
+}
+
+class _PostRequestScreenState extends State<PostRequestScreen> {
+  late int _step = widget.step;
+
+  static const List<String> _titles = [
+    'What is needed?',
+    'Where and when?',
+    'Check and send'
+  ];
+
+  /// What still has to be filled in on this step, or null.
+  String? _missing(PostRequestController form) {
+    switch (_step) {
+      case 0:
+        if (form.blood.text.isEmpty) return 'Choose the blood group.';
+        if (form.selectedBlood.isEmpty) return 'Choose what is needed.';
+      case 1:
+        if (form.hospital.text.trim().isEmpty) {
+          return 'Enter the name of the hospital.';
+        }
+        if (form.location.text.trim().isEmpty) {
+          return 'Enter the address of the hospital.';
+        }
+      case 2:
+        if (form.selectedImage == null) return "Add a photo of the doctor's slip.";
+        if (form.note.text.trim().isEmpty) return 'Write a short note for donors.';
+        if (!form.isTerm) return 'Accept the terms and conditions to continue.';
+    }
+    return null;
+  }
+
+  Future<void> _next(PostRequestController form) async {
+    final String? missing = _missing(form);
+    if (missing != null) return AppSnack.info(missing);
+    FocusScope.of(context).unfocus();
+    if (_step < 2) return setState(() => _step++);
+
+    final String time = form.selectedTime.format(context);
+    await form.getUserList(form.blood.text.trim());
+    await form.getUserLocationList();
+    if (!mounted) return;
+    final UserModel user = UserController.to.userModel!;
+    openPage(
+      context,
+      MapRequestScreen(
+        controller: form.controller,
+        userList: form.userList,
+        userLocationList: form.filteredList,
+        imageList: form.imageList,
+        payload: {
+          'taker_id': user.id,
+          'email': user.email,
+          'name': '${user.firstname} ${user.lastname}',
+          'number': user.phonenumber,
+          'image': user.image,
+          'hospitalname': form.hospital.text.trim(),
+          'blood_type': form.selectedBlood,
+          'date': _date(form),
+          'time': time,
+          'location': form.location.text.trim(),
+          'unit': '1',
+          'note': form.note.text.trim(),
+          'blood': form.blood.text.trim(),
+          'situation': form.selectedValue,
+          'blood_image': form.selectedImage!.path,
+          'rating': '0.0',
+          'emergency_help': form.isEmergencyHelp,
+          'status': false,
+        },
+      ),
+    );
+  }
+
+  String _date(PostRequestController form) =>
+      form.selectedDate.toLocal().toString().split(' ')[0];
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-        backgroundColor: Colors.white,
-        body: SafeArea(
-          child: GetBuilder<PostRequestController>(
-            init: PostRequestController(bloodgroup: blood!),
-            builder: (controller) {
-              return SingleChildScrollView(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Row(
-                      children: [
-                        IconButton(
-                          icon: const Icon(
-                            Icons.arrow_back,
-                            size: 24,
-                            color: Colors.black,
-                          ),
-                          onPressed: () {
-                            Navigator.pop(context);
-                          },
-                        ),
-                        Spacer(),
-                        Text(
-                          'Post Request',
-                          style: TextStyle(
-                              fontWeight: FontWeight.bold,
-                              fontSize: 16.sp,
-                              color: Colors.black),
-                        ),
-                        Spacer(),
-                        SizedBox(
-                          width: 10.w,
-                        ),
-                      ],
+    return PopScope(
+      canPop: _step == 0,
+      onPopInvokedWithResult: (popped, _) {
+        if (!popped) setState(() => _step--);
+      },
+      child: GetBuilder<PostRequestController>(
+        init: PostRequestController(bloodgroup: widget.blood ?? ''),
+        builder: (form) => Scaffold(
+          appBar: const AppTopBar('Request blood'),
+          body: SafeArea(
+            child: Column(children: [
+              Padding(
+                padding: const EdgeInsets.fromLTRB(20, 8, 20, 12),
+                child: _StepDrops(step: _step, count: _titles.length),
+              ),
+              Expanded(
+                child: AnimatedSwitcher(
+                  duration: const Duration(milliseconds: 320),
+                  switchInCurve: Curves.easeOutCubic,
+                  switchOutCurve: Curves.easeInCubic,
+                  transitionBuilder: (child, animation) => FadeTransition(
+                    opacity: animation,
+                    child: SlideTransition(
+                      position: Tween(
+                              begin: const Offset(.08, 0), end: Offset.zero)
+                          .animate(animation),
+                      child: child,
                     ),
-                    _buildText('Hospital'),
-                    SizedBox(
-                      height: 1.h,
-                    ),
-                    CustomTextField(
-                      controller: controller.hospital,
-                      label: 'Search Hospital',
-                      hintText: 'Search Hospital',
-                      validator: validateHospital,
-                    ),
-                    SizedBox(
-                      height: 2.h,
-                    ),
-                    _buildText('Blood-Type'),
-                    SizedBox(
-                      height: 1.h,
-                    ),
-                    Padding(
-                      padding: EdgeInsets.symmetric(horizontal: 3.w),
-                      child: DropdownButtonFormField<String>(
-                        style: TextStyle(
-                          color: Colors.black,
-                          fontSize: 15.sp,
-                          fontWeight: FontWeight.w500,
-                        ),
-                        dropdownColor: Colors.white,
-                        decoration: customDecoration(
-                            hint: "Select Blood Type",
-                            hintStyle: TextStyle(
-                                color: Colors.black, fontSize: 10.sp)),
-                        items: controller.bloodType
-                            .map(
-                              (e) => DropdownMenuItem(
-                                value: e,
-                                child: Text(e),
-                              ),
-                            )
-                            .toList(),
-                        onChanged: (value) {
-                          controller.selectedBlood = value!;
-                          controller.update();
-                        },
-                      ),
-                    ),
-                    SizedBox(
-                      height: 2.h,
-                    ),
-                    Row(
-                      children: [
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              _buildText('Date'),
-                              SizedBox(
-                                height: 1.h,
-                              ),
-                              Container(
-                                margin: EdgeInsets.only(left: 3.w),
-                                child: TextFormField(
-                                  controller: TextEditingController(
-                                    text: "${controller.selectedDate.toLocal()}"
-                                        .split(' ')[0],
-                                  ),
-                                  readOnly: true,
-                                  decoration: customDecoration(
-                                    hint: "MM/DD/YYYY",
-                                    suffixIcon:
-                                        Icon(Icons.calendar_month_outlined),
-                                  ),
-                                  onTap: () => controller.selectDate(context),
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                        SizedBox(width: 4.w),
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              _buildText('Time'),
-                              SizedBox(
-                                height: 1.h,
-                              ),
-                              Container(
-                                margin: EdgeInsets.only(right: 3.w, left: 2.w),
-                                child: TextFormField(
-                                  controller: TextEditingController(
-                                    // ignore: unnecessary_string_interpolations
-                                    text:
-                                        "${controller.selectedTime.format(context)}",
-                                  ),
-                                  readOnly: true,
-                                  decoration: customDecoration(
-                                    hint: "00:00",
-                                    suffixIcon: Icon(Icons.access_time),
-                                  ),
-                                  onTap: () => controller.selectTime(context),
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                      ],
-                    ),
-                    SizedBox(
-                      height: 2.h,
-                    ),
-                    _buildText('Address'),
-                    SizedBox(
-                      height: 1.h,
-                    ),
-                    Container(
-                      margin: EdgeInsets.symmetric(horizontal: 3.w),
-                      child: TextFormField(
-                        validator: validateAddress,
-                        controller: controller.location,
-                        decoration: customDecoration(
-                          hint: "Select Address",
-                          suffixIcon: controller.isLoading
-                              ? Column(
-                                  children: [
-                                    SizedBox(
-                                      height: 1.h,
-                                      width: 1.w,
-                                    ),
-                                    CircularProgressIndicator(
-                                      strokeWidth: 3,
-                                      color: PRIMARY_COLOR,
-                                    ),
-                                  ],
-                                )
-                              : InkWell(
-                                  onTap: () {
-                                    controller.getCurrentAddress();
-                                  },
-                                  splashColor: Colors.transparent,
-                                  splashFactory: NoSplash.splashFactory,
-                                  highlightColor: Colors.transparent,
-                                  child: Container(
-                                    child: Icon(
-                                      Icons.location_on_outlined,
-                                    ),
-                                  ),
-                                ),
-                        ),
-                      ),
-                    ),
-                    SizedBox(
-                      height: 1.w,
-                    ),
-                    Container(
-                      margin: EdgeInsets.only(left: 4.w),
-                      child: Text(
-                        'Must be enter complete address with city name!',
-                        style: TextStyle(fontSize: 11, color: Colors.black54),
-                      ),
-                    ),
-                    SizedBox(
-                      height: 2.h,
-                    ),
-                    _buildText('Upload Document'),
-                    SizedBox(
-                      height: 1.h,
-                    ),
-                    Container(
-                      margin: EdgeInsets.symmetric(horizontal: 4.w),
-                      child: DottedBorder(
-                        color: Colors.grey.shade300,
-                        dashPattern: const [6, 4],
-                        borderType: BorderType.Rect,
-                        radius: Radius.circular(12),
-                        child: InkWell(
-                          onTap: controller.pickImage,
-                          splashColor: Colors.transparent,
-                          highlightColor: Colors.transparent,
-                          splashFactory: NoSplash.splashFactory,
-                          child: Container(
-                            height: 110,
-                            width: double.infinity,
-                            alignment: Alignment.center,
-                            child: controller.selectedImage != null
-                                ? Image.file(controller.selectedImage!,
-                                    fit: BoxFit.cover)
-                                : Column(
-                                    mainAxisAlignment: MainAxisAlignment.center,
-                                    children: [
-                                      Icon(
-                                        Icons.attach_file,
-                                        color: Colors.grey,
-                                      ),
-                                      SizedBox(height: 6),
-                                      Text(
-                                        "Upload Doctor Slip",
-                                        style: TextStyle(
-                                          color: Colors.grey,
-                                        ),
-                                      ),
-                                    ],
-                                  ),
-                          ),
-                        ),
-                      ),
-                    ),
-                    SizedBox(height: 2.h),
-                    _buildText('Note'),
-                    SizedBox(
-                      height: 1.h,
-                    ),
-                    CustomTextField(
-                      controller: controller.note,
-                      label: 'Note',
-                      hintText: 'Search Note',
-                      validator: validateNote,
-                      maxLines: 3,
-                      mouseCursor: MouseCursor.defer,
-                    ),
-                    SizedBox(height: 2.h),
-                    _buildText('Blood-Group'),
-                    SizedBox(
-                      height: 1.h,
-                    ),
-                    Padding(
-                      padding: EdgeInsets.symmetric(horizontal: 3.w),
-                      child: DropdownButtonFormField<String>(
-                        validator: (value) => value == null || value.isEmpty
-                            ? 'Please select blood group'
-                            : null,
-                        value: controller.blood.text.isEmpty
-                            ? null
-                            : controller.blood.text,
-                        style: TextStyle(
-                          color: Colors.black,
-                          fontSize: 15.sp,
-                          fontWeight: FontWeight.w500,
-                        ),
-                        dropdownColor: Colors.white,
-                        decoration: customDecoration(
-                            hint: "Select Blood Group",
-                            hintStyle: TextStyle(
-                                color: Colors.black, fontSize: 10.sp)),
-                        items: controller.bloodGroups
-                            .map(
-                              (e) => DropdownMenuItem(
-                                value: e,
-                                child: Text(e),
-                              ),
-                            )
-                            .toList(),
-                        onChanged: (value) {
-                          if (value != null) {
-                            controller.blood.text = value;
-                          }
-                        },
-                      ),
-                    ),
-                    SizedBox(
-                      height: 2.h,
-                    ),
-                    _buildText('Patient Case'),
-                    SizedBox(
-                      height: 1.h,
-                    ),
-                    Padding(
-                      padding: EdgeInsets.symmetric(horizontal: 3.w),
-                      child: DropdownButtonFormField<String>(
-                        value: controller.selectedValue.isEmpty
-                            ? null
-                            : controller.selectedValue,
-                        style: TextStyle(
-                          color: Colors.black,
-                          fontSize: 15.sp,
-                          fontWeight: FontWeight.w500,
-                        ),
-                        dropdownColor: Colors.white,
-                        decoration: customDecoration(
-                            hint: "Select Your Patient Case",
-                            hintStyle: TextStyle(
-                                color: Colors.black12, fontSize: 10.sp)),
-                        items: controller.patientCase
-                            .map(
-                              (e) => DropdownMenuItem(
-                                value: e,
-                                child: Text(e),
-                              ),
-                            )
-                            .toList(),
-                        onChanged: (value) {
-                          controller.selectedValue = value!;
-                          controller.update();
-                        },
-                      ),
-                    ),
-                    Row(
-                      children: [
-                        Checkbox(
-                          side: BorderSide(color: Colors.black45),
-                          value: controller.isEmergencyHelp,
-                          checkColor: Colors.white,
-                          focusColor: Colors.red,
-                          activeColor: Colors.red,
-
-                          // Check if ttype is 'donor'
-                          onChanged: (bool? value) {
-                            controller.isEmergencyHelp = value!;
-
-                            controller.update();
-                          },
-                        ),
-                        Expanded(
-                          child: Text(
-                            'By clicking, you are allowing access to Emergency Help.',
-                            style: TextStyle(
-                                fontSize: 14.sp,
-                                fontWeight: FontWeight.bold,
-                                color: Colors.black54),
-                          ),
-                        )
-                      ],
-                    ),
-                    Row(
-                      children: [
-                        Checkbox(
-                          side: BorderSide(color: Colors.black45),
-                          value: controller.isTerm,
-                          checkColor: Colors.white,
-                          focusColor: Colors.red,
-                          activeColor: Colors.red,
-
-                          // Check if ttype is 'donor'
-                          onChanged: (bool? value) {
-                            controller.isTerm = value!;
-
-                            controller.update();
-                          },
-                        ),
-                        Expanded(
-                          child: Text(
-                            'By clicking, you agree to our terms and codition',
-                            style: TextStyle(
-                                fontSize: 14.sp,
-                                fontWeight: FontWeight.bold,
-                                color: Colors.black54),
-                          ),
-                        )
-                      ],
-                    ),
-                    InkWell(
-                      splashColor: Colors.transparent,
-                      splashFactory: NoSplash.splashFactory,
-                      onTap: () async {
-                        if (controller.hospital.text.isEmpty) {
-                          Get.snackbar(
-                            "Error",
-                            "must be enter hospital name",
-                            snackPosition: SnackPosition.TOP,
-                            snackStyle: SnackStyle.FLOATING,
-                            backgroundColor: Colors.red.withValues(alpha: 0.9),
-                            colorText: Colors.white,
-                            margin: EdgeInsets.all(10),
-                            duration: Duration(seconds: 3),
-                            borderRadius: 8,
-                            icon: Icon(Icons.error, color: Colors.white),
-                          );
-
-                          return;
-                        }
-                        logSuccess(controller.selectedBlood);
-                        if (controller.selectedBlood.toString().isEmpty) {
-                          Get.snackbar(
-                            "Error",
-                            "please select the blood type",
-                            snackPosition: SnackPosition.TOP,
-                            snackStyle: SnackStyle.FLOATING,
-                            backgroundColor: Colors.red.withValues(alpha: 0.9),
-                            colorText: Colors.white,
-                            margin: EdgeInsets.all(10),
-                            duration: Duration(seconds: 3),
-                            borderRadius: 8,
-                            icon: Icon(Icons.error, color: Colors.white),
-                          );
-
-                          return;
-                        }
-                        if (controller.location.text.isEmpty) {
-                          Get.snackbar(
-                            "Error",
-                            "please enter the address",
-                            snackPosition: SnackPosition.TOP,
-                            snackStyle: SnackStyle.FLOATING,
-                            backgroundColor: Colors.red.withValues(alpha: 0.9),
-                            colorText: Colors.white,
-                            margin: EdgeInsets.all(10),
-                            duration: Duration(seconds: 3),
-                            borderRadius: 8,
-                            icon: Icon(Icons.error, color: Colors.white),
-                          );
-
-                          return;
-                        }
-                        final image = controller.selectedImage;
-
-                        if (image == null || image.path.isEmpty) {
-                          Get.snackbar(
-                            "Error",
-                            "Please select image",
-                            snackPosition: SnackPosition.TOP,
-                            snackStyle: SnackStyle.FLOATING,
-                            backgroundColor: Colors.red.withValues(alpha: 0.9),
-                            colorText: Colors.white,
-                            margin: EdgeInsets.all(10),
-                            duration: Duration(seconds: 3),
-                            borderRadius: 8,
-                            icon: Icon(Icons.error, color: Colors.white),
-                          );
-
-                          return;
-                        }
-
-                        if (controller.note.text.isEmpty) {
-                          Get.snackbar(
-                            "Error",
-                            "please enter the notes",
-                            snackPosition: SnackPosition.TOP,
-                            snackStyle: SnackStyle.FLOATING,
-                            backgroundColor: Colors.red.withValues(alpha: 0.9),
-                            colorText: Colors.white,
-                            margin: EdgeInsets.all(10),
-                            duration: Duration(seconds: 3),
-                            borderRadius: 8,
-                            icon: Icon(Icons.error, color: Colors.white),
-                          );
-
-                          return;
-                        }
-                        if (controller.blood.text.isEmpty) {
-                          Get.snackbar(
-                            "Error",
-                            "please enter the blood group",
-                            snackPosition: SnackPosition.TOP,
-                            snackStyle: SnackStyle.FLOATING,
-                            backgroundColor: Colors.red.withValues(alpha: 0.9),
-                            colorText: Colors.white,
-                            margin: EdgeInsets.all(10),
-                            duration: Duration(seconds: 3),
-                            borderRadius: 8,
-                            icon: Icon(Icons.error, color: Colors.white),
-                          );
-
-                          return;
-                        }
-                        if (controller.selectedValue.isEmpty) {
-                          Get.snackbar(
-                            "Error",
-                            "please select the patient case",
-                            snackPosition: SnackPosition.TOP,
-                            snackStyle: SnackStyle.FLOATING,
-                            backgroundColor: Colors.red.withValues(alpha: 0.9),
-                            colorText: Colors.white,
-                            margin: EdgeInsets.all(10),
-                            duration: Duration(seconds: 3),
-                            borderRadius: 8,
-                            icon: Icon(Icons.error, color: Colors.white),
-                          );
-                          return;
-                        }
-                        if (!controller.isTerm) {
-                          Get.snackbar(
-                            "Error",
-                            "please check the Terms and Conditions",
-                            snackPosition: SnackPosition.TOP,
-                            snackStyle: SnackStyle.FLOATING,
-                            backgroundColor: Colors.red.withValues(alpha: 0.9),
-                            colorText: Colors.white,
-                            margin: EdgeInsets.all(10),
-                            duration: Duration(seconds: 3),
-                            borderRadius: 8,
-                            icon: Icon(Icons.error, color: Colors.white),
-                          );
-
-                          return;
-                        }
-                        await controller
-                            .getUserList(controller.blood.text.trim());
-                        await controller.getUserLocationList();
-
-                        Map<String, dynamic> payload = {
-                          'taker_id': UserController.to.userModel!.id,
-                          'email': UserController.to.userModel!.email,
-                          'name':
-                              '${UserController.to.userModel!.firstname} ${UserController.to.userModel!.lastname}',
-                          'number': UserController.to.userModel!.phonenumber,
-                          'image': UserController.to.userModel!.image,
-                          'hospitalname': controller.hospital.text.trim(),
-                          'blood_type': controller.selectedBlood.toString(),
-                          'date': controller.selectedDate
-                              .toLocal()
-                              .toString()
-                              .split(' ')[0],
-                          'time': controller.selectedTime.format(context),
-                          'location': controller.location.text.trim(),
-                          'unit': "1",
-                          'note': controller.note.text.trim(),
-                          'blood': controller.blood.text.trim(),
-                          'situation': controller.selectedValue,
-                          'blood_image': controller.selectedImage!.path,
-                          'rating': '0.0',
-                          'emergency_help': controller.isEmergencyHelp,
-                          'status': false,
-                        };
-                        final mapController = PostRequestController.to;
-
-                        Navigator.push(
-                          context,
-                          PageRouteBuilder(
-                            pageBuilder:
-                                (context, animation, secondaryAnimation) {
-                              return MapRequestScreen(
-                                payload: payload,
-                                controller: mapController.controller,
-                                userList: controller.userList,
-                                userLocationList: controller.filteredList,
-                                imageList: controller.imageList,
-                              );
-                            },
-                            transitionDuration:
-                                const Duration(microseconds: 100),
-                            transitionsBuilder: (context, animation,
-                                secondaryAnimation, child) {
-                              const begin =
-                                  Offset(10.0, 0.0); // slide in from the right
-                              const end = Offset.zero;
-                              const curve = Curves.easeInOutQuart;
-
-                              var tween = Tween(begin: begin, end: end)
-                                  .chain(CurveTween(curve: curve));
-                              var offsetAnimation = animation.drive(tween);
-
-                              return SlideTransition(
-                                position: offsetAnimation,
-                                child: child,
-                              );
-                            },
-                          ),
-                        );
+                  ),
+                  child: ListView(
+                    key: ValueKey(_step),
+                    padding: const EdgeInsets.fromLTRB(20, 8, 20, 24),
+                    children: [
+                      Text(_titles[_step],
+                          style: AppText.display.copyWith(fontSize: 30)),
+                      const SizedBox(height: 20),
+                      ...switch (_step) {
+                        0 => _bloodStep(form),
+                        1 => _placeStep(form),
+                        _ => _sendStep(form),
                       },
-                      child: Container(
-                        alignment: Alignment.center,
-                        height: 6.h,
-                        width: double.infinity,
-                        padding:
-                            EdgeInsets.symmetric(horizontal: 40, vertical: 10),
-                        decoration: BoxDecoration(
-                            borderRadius: BorderRadius.circular(10),
-                            color: PRIMARY_COLOR),
-                        margin: EdgeInsets.symmetric(horizontal: 5),
-                        child: Text(
-                          'Send Request',
-                          style: TextStyle(
-                            fontSize: 16.sp,
-                            fontWeight: FontWeight.bold,
-                            color: Colors.white,
-                          ),
-                        ),
-                      ),
-                    ),
-                    SizedBox(
-                      height: 10,
-                    ),
-                  ],
+                    ],
+                  ),
                 ),
-              );
-            },
+              ),
+              Padding(
+                padding: const EdgeInsets.fromLTRB(20, 8, 20, 16),
+                child: AppButton(_step < 2 ? 'Next' : 'Find donors',
+                    onPressed: () => _next(form)),
+              ),
+            ]),
           ),
-        ));
-  }
-
-  Widget _buildText(String text) {
-    return Container(
-      margin: EdgeInsets.symmetric(horizontal: 4.w),
-      child: Text(
-        text,
-        style: TextStyle(
-          fontWeight: FontWeight.w600,
-          fontSize: 15.sp,
         ),
       ),
+    );
+  }
+
+  List<Widget> _bloodStep(PostRequestController form) => [
+        BloodGroupPicker(
+          selected: form.blood.text,
+          onSelected: (group) {
+            form.blood.text = group;
+            form.update();
+          },
+        ),
+        const SizedBox(height: 26),
+        Text('Type', style: AppText.label),
+        const SizedBox(height: 10),
+        for (final String type in form.bloodType)
+          Padding(
+            padding: const EdgeInsets.only(bottom: 10),
+            child: ChoiceTile(type,
+                height: 54,
+                selected: form.selectedBlood == type,
+                onTap: () {
+                  form.selectedBlood = type;
+                  form.update();
+                }),
+          ),
+        const SizedBox(height: 16),
+        Text('How is the patient?', style: AppText.label),
+        const SizedBox(height: 10),
+        Row(children: [
+          for (final (int index, String value) in form.patientCase.indexed) ...[
+            if (index > 0) const SizedBox(width: 10),
+            Expanded(
+              child: ChoiceTile(value.capitalizeFirst!,
+                  height: 54,
+                  selected: form.selectedValue == value,
+                  onTap: () {
+                    form.selectedValue = value;
+                    form.update();
+                  }),
+            ),
+          ],
+        ]),
+      ];
+
+  List<Widget> _placeStep(PostRequestController form) => [
+        AppField(
+            label: 'Hospital',
+            hint: 'Name of the hospital',
+            icon: Icons.local_hospital_outlined,
+            controller: form.hospital,
+            textCapitalization: TextCapitalization.words,
+            textInputAction: TextInputAction.next),
+        const SizedBox(height: 18),
+        AppField(
+          label: 'Address',
+          hint: 'Street, area and city',
+          helper: 'Include the city, so donors near it can be found.',
+          icon: Icons.location_on_outlined,
+          controller: form.location,
+          suffix: form.isLoading
+              ? const Padding(
+                  padding: EdgeInsets.all(15),
+                  child: SizedBox.square(
+                      dimension: 20,
+                      child: CircularProgressIndicator(strokeWidth: 2.4)))
+              : IconButton(
+                  tooltip: 'Use my location',
+                  onPressed: form.getCurrentAddress,
+                  icon: const Icon(Icons.my_location_rounded,
+                      color: AppColors.red)),
+        ),
+        const SizedBox(height: 26),
+        Text('Needed by', style: AppText.label),
+        const SizedBox(height: 10),
+        _PickerTile(
+            icon: Icons.calendar_today_outlined,
+            label: 'Date',
+            value: formatDay(_date(form)),
+            onTap: () => form.selectDate(context)),
+        const SizedBox(height: 10),
+        _PickerTile(
+            icon: Icons.schedule_rounded,
+            label: 'Time',
+            value: form.selectedTime.format(context),
+            onTap: () => form.selectTime(context)),
+      ];
+
+  List<Widget> _sendStep(PostRequestController form) {
+    final UserModel user = UserController.to.userModel!;
+    return [
+      Text('Donors will see this:', style: AppText.caption),
+      const SizedBox(height: 10),
+      RequestTicket(
+        name: '${user.firstname} ${user.lastname}',
+        image: user.image,
+        caption: form.selectedBlood,
+        group: form.blood.text,
+        hospital: form.hospital.text,
+        location: form.location.text,
+        when: formatWhen(_date(form), form.selectedTime.format(context)),
+        situation: form.selectedValue,
+      ),
+      const SizedBox(height: 26),
+      Text("Doctor's slip", style: AppText.label),
+      const SizedBox(height: 8),
+      Pressable(
+        semanticLabel: "Choose a photo of the doctor's slip",
+        onTap: form.pickImage,
+        child: Container(
+          height: 150,
+          clipBehavior: Clip.antiAlias,
+          decoration: BoxDecoration(
+              color: AppColors.blush, borderRadius: dropRadius(22)),
+          child: form.selectedImage != null
+              ? Image.file(form.selectedImage!,
+                  fit: BoxFit.cover, width: double.infinity)
+              : Column(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                      const Icon(Icons.add_a_photo_outlined,
+                          color: AppColors.red, size: 30),
+                      const SizedBox(height: 10),
+                      Text('Add a photo',
+                          style:
+                              AppText.label.copyWith(color: AppColors.red)),
+                    ]),
+        ),
+      ),
+      const SizedBox(height: 20),
+      AppField(
+          label: 'Note for donors',
+          hint: 'Ward, contact person, anything that helps',
+          controller: form.note,
+          textCapitalization: TextCapitalization.sentences,
+          maxLines: 3),
+      const SizedBox(height: 18),
+      CheckRow('Allow access to emergency help', value: form.isEmergencyHelp,
+          onChanged: (value) {
+        form.isEmergencyHelp = value;
+        form.update();
+      }),
+      CheckRow('I agree to the terms and conditions', value: form.isTerm,
+          onChanged: (value) {
+        form.isTerm = value;
+        form.update();
+      }),
+    ];
+  }
+}
+
+class _PickerTile extends StatelessWidget {
+  final IconData icon;
+  final String label;
+  final String value;
+  final VoidCallback onTap;
+  const _PickerTile(
+      {required this.icon,
+      required this.label,
+      required this.value,
+      required this.onTap});
+
+  @override
+  Widget build(BuildContext context) => Pressable(
+        semanticLabel: '$label, $value',
+        onTap: onTap,
+        child: Container(
+          constraints: const BoxConstraints(minHeight: 58),
+          padding: const EdgeInsets.symmetric(horizontal: 16),
+          decoration: BoxDecoration(
+              color: AppColors.blush, borderRadius: dropRadius(18)),
+          child: Row(children: [
+            Icon(icon, color: AppColors.red, size: 20),
+            const SizedBox(width: 14),
+            Expanded(
+                child: Text(label,
+                    style: AppText.body.copyWith(color: AppColors.inkSoft))),
+            Text(value, style: AppText.label.copyWith(fontSize: 16)),
+          ]),
+        ),
+      );
+}
+
+/// Finished steps are full drops, the current one is half full.
+class _StepDrops extends StatelessWidget {
+  final int step;
+  final int count;
+  const _StepDrops({required this.step, required this.count});
+
+  @override
+  Widget build(BuildContext context) {
+    return Semantics(
+      label: 'Step ${step + 1} of $count',
+      child: Row(children: [
+        for (int i = 0; i < count; i++) ...[
+          if (i > 0)
+            Expanded(
+              child: Container(
+                height: 5,
+                margin: const EdgeInsets.symmetric(horizontal: 8),
+                decoration: BoxDecoration(
+                    color: AppColors.blushStrong,
+                    borderRadius: BorderRadius.circular(3)),
+                alignment: Alignment.centerLeft,
+                child: AnimatedFractionallySizedBox(
+                  duration: const Duration(milliseconds: 420),
+                  curve: Curves.easeInOutCubic,
+                  widthFactor: step >= i ? 1 : 0,
+                  heightFactor: 1,
+                  child: DecoratedBox(
+                    decoration: BoxDecoration(
+                        color: AppColors.red,
+                        borderRadius: BorderRadius.circular(3)),
+                  ),
+                ),
+              ),
+            ),
+          ClipPath(
+            clipper: const BloodDropClipper(),
+            child: SizedBox(
+              width: 30,
+              height: 38,
+              child: ColoredBox(
+                color: AppColors.blushStrong,
+                child: LiquidFill(
+                    amplitude: 2, level: i < step ? 1 : (i == step ? .5 : 0)),
+              ),
+            ),
+          ),
+        ],
+      ]),
     );
   }
 }

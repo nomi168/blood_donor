@@ -1,496 +1,330 @@
-import 'package:blood_donor/core/constants.dart';
-import 'package:blood_donor/core/utils/console_logs.dart';
+import 'package:blood_donor/common/ui/ui.dart';
 import 'package:blood_donor/features/auth/presentation/controllers/questions_controller.dart';
 import 'package:blood_donor/features/dashboard/home/presentation/screens/dashboard.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:get/get.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-// ignore: must_be_immutable
-class QuestionsScreen extends StatelessWidget {
-  Map<String, dynamic> payload;
-  QuestionsScreen({super.key, required this.payload});
+const List<(String, String)> _questions = [
+  ('Do you have diabetes?', 'کیا آپ کو ذیابیطس ہے؟'),
+  (
+    'Have you ever had problems with your heart or lungs?',
+    'کیا آپ کو کبھی دل یا پھیپھڑوں کے مسائل ہوئے ہیں؟'
+  ),
+  (
+    'In the last 28 days have you had COVID-19?',
+    'کیا آپ کو پچھلے 28 دنوں میں کوویڈ 19 ہوا ہے؟'
+  ),
+  (
+    'Have you ever had a positive test for the HIV/AIDS virus?',
+    'کیا آپ کا کبھی ایچ آئی وی/ایڈز وائرس کے لیے ٹیسٹ مثبت آیا ہے؟'
+  ),
+  ('Have you ever had cancer?', 'کیا آپ کو کبھی کینسر ہوا ہے؟'),
+  (
+    'In the last 3 months have you had a vaccination?',
+    'کیا آپ نے پچھلے 3 ماہ میں کوئی ویکسین لگوائی ہے؟'
+  ),
+];
+
+/// One health question at a time. Each answer fills one of the six drops, and
+/// tapping a drop goes back to its question.
+class QuestionsScreen extends StatefulWidget {
+  final Map<String, dynamic> payload;
+  const QuestionsScreen({super.key, required this.payload});
+
+  @override
+  State<QuestionsScreen> createState() => _QuestionsScreenState();
+}
+
+class _QuestionsScreenState extends State<QuestionsScreen> {
+  int _step = 0;
+
+  List<String> _answers(QuestionsController c) =>
+      [c.Q1, c.Q2, c.Q3, c.Q4, c.Q5, c.Q6];
+
+  void _answer(QuestionsController c, String value) {
+    switch (_step) {
+      case 0:
+        c.Q1 = value;
+      case 1:
+        c.Q2 = value;
+      case 2:
+        c.Q3 = value;
+      case 3:
+        c.Q4 = value;
+      case 4:
+        c.Q5 = value;
+      case 5:
+        c.Q6 = value;
+    }
+    c.update();
+    setState(() {
+      final int open = _answers(c).indexWhere((answer) => answer.isEmpty);
+      _step = open == -1 ? _questions.length : open;
+    });
+  }
+
+  Future<void> _submit(QuestionsController c) async {
+    if (c.type != 'Yes') {
+      return AppSnack.error('Accept the terms and conditions to continue.');
+    }
+    if (_answers(c).any((answer) => answer.isEmpty)) {
+      return AppSnack.error('Answer every question first.');
+    }
+    final bool receiveOnly =
+        c.Q1 == 'Yes' || c.Q2 == 'Yes' || c.Q4 == 'Yes' || c.Q5 == 'Yes';
+    if (!receiveOnly) return _createAccount(c, type: 'donor');
+
+    final bool create = await confirmDialog(
+      context,
+      icon: Icons.favorite_border_rounded,
+      title: 'You can receive blood, but not donate',
+      message:
+          'Your answers show that donating would not be safe. You can still create an account to request blood.',
+      confirmLabel: 'Create account',
+      cancelLabel: 'Check my answers',
+    );
+    if (create) await _createAccount(c, type: 'taker');
+  }
+
+  Future<void> _createAccount(QuestionsController c,
+      {required String type}) async {
+    c.payload
+      ..assignAll(widget.payload)
+      ..addAll({
+        'deviceToken': c.token,
+        'type': type,
+        'status': false,
+        'availabledonate': false,
+      });
+    final bool created = await c.addUser(c.payload);
+    if (!created) return;
+
+    Get.offAll(() => Dashboard());
+    final SharedPreferences prefs = await SharedPreferences.getInstance();
+    final String id = prefs.getString('user_uid')!;
+    c.usereligible(id, flag: type == 'donor');
+    c.userAddLocation(
+        id,
+        '${widget.payload['firstname']} ${widget.payload['lastname']}',
+        widget.payload['location']);
+  }
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-        backgroundColor: Colors.white,
-        body: SafeArea(
-          child: SingleChildScrollView(
-            child: GetBuilder<QuestionsController>(
-                init: QuestionsController(),
-                builder: (controller) {
-                  return Column(
-                    children: [
-                      SizedBox(
-                        height: 20,
+    return GetBuilder<QuestionsController>(
+      init: QuestionsController(),
+      builder: (controller) {
+        final List<String> answers = _answers(controller);
+        final bool review = _step >= _questions.length;
+        return Scaffold(
+          appBar: AppTopBar('Health check', actions: [
+            LanguageToggle(
+              isUrdu: controller.isUrdu,
+              onTap: () {
+                controller.isUrdu = !controller.isUrdu;
+                controller.update();
+              },
+            ),
+          ]),
+          body: SafeArea(
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(20, 12, 20, 20),
+              child: Column(children: [
+                _AnswerDrops(
+                  answers: answers,
+                  current: _step,
+                  onTap: (index) => setState(() => _step = index),
+                ),
+                const SizedBox(height: 20),
+                Expanded(
+                  child: AnimatedSwitcher(
+                    duration: const Duration(milliseconds: 360),
+                    switchInCurve: Curves.easeOutCubic,
+                    switchOutCurve: Curves.easeInCubic,
+                    transitionBuilder: (child, animation) => FadeTransition(
+                      opacity: animation,
+                      child: SlideTransition(
+                        position: Tween<Offset>(
+                                begin: const Offset(.12, 0), end: Offset.zero)
+                            .animate(animation),
+                        child: child,
                       ),
-                      Row(
-                        // mainAxisAlignment: MainAxisAlignment.center,
-                        children: [
-                          Spacer(),
-                          Text(
-                            'Questionnaires',
-                            style: TextStyle(
-                                fontSize: 17.sp,
-                                fontWeight: FontWeight.bold,
-                                color: Colors.black),
-                          ),
-                          SizedBox(
-                            width: 20.w,
-                          ),
-                          // Spacer(),
-                          InkWell(
-                            splashColor: Colors.transparent,
-                            splashFactory: NoSplash.splashFactory,
-                            onTap: () {
-                              controller.isUrdu = !controller.isUrdu;
-                              controller.update();
-                            },
-                            child: Container(
-                              decoration: BoxDecoration(
-                                  color: PRIMARY_COLOR,
-                                  border: Border.all(color: PRIMARY_COLOR),
-                                  borderRadius: BorderRadius.circular(05)),
-                              padding: EdgeInsets.symmetric(
-                                  horizontal: 10, vertical: 5),
-                              child: Text(
-                                controller.isUrdu
-                                    ? 'Switch to English'
-                                    : 'Switch to Urdu',
-                                style: TextStyle(
-                                    color: Colors.white,
-                                    fontWeight: FontWeight.w500),
-                              ),
-                            ),
-                          ),
-                          SizedBox(
-                            width: 10.w,
-                          ),
-                        ],
-                      ),
-                      SizedBox(
-                        height: 5,
-                      ),
-                      Container(
-                        margin: EdgeInsets.symmetric(horizontal: 10.w),
-                        child: Text(
-                          'Fill up the following Questionnaires and become a donor',
-                          textAlign: TextAlign.center,
-                          style: TextStyle(
-                              fontSize: 15.sp,
-                              fontWeight: FontWeight.bold,
-                              color: Colors.black54),
-                        ),
-                      ),
-                      Container(
-                        margin: EdgeInsets.symmetric(
-                            horizontal: 10.w, vertical: 10),
-                        decoration: BoxDecoration(
-                          borderRadius: BorderRadius.circular(12),
-                          border: Border.all(
-                            color: Colors.red,
-                            width: 1,
-                          ),
-                        ),
-                        child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              SizedBox(
-                                height: 5,
-                              ),
-                              Container(
-                                margin: EdgeInsets.symmetric(horizontal: 10),
-                                child: buildQuestionContainer(
-                                    controller,
-                                    controller.isUrdu
-                                        ? 'کیا آپ کو ذیابیطس ہے؟'
-                                        : 'Do you have diabetes?',
-                                    controller.Q1, (value) {
-                                  controller.Q1 = value!;
-                                  controller.update();
-                                }),
-                              ),
-                            ]),
-                      ),
-                      Container(
-                        margin: EdgeInsets.symmetric(horizontal: 10.w),
-                        decoration: BoxDecoration(
-                          borderRadius: BorderRadius.circular(12),
-                          border: Border.all(
-                            color: Colors.red,
-                            width: 1,
-                          ),
-                        ),
-                        child: Column(children: [
-                          SizedBox(
-                            height: 5,
-                          ),
-                          Container(
-                            margin: EdgeInsets.only(left: 10),
-                            child: buildQuestionContainer(
-                                controller,
-                                controller.isUrdu
-                                    ? 'کیا آپ کو کبھی دل یا پھیپھڑوں کے مسائل ہوئے ہیں؟'
-                                    : 'Have you ever had problems with your heart or lungs?',
-                                controller.Q2, (value) {
-                              controller.Q2 = value!;
-                              controller.update();
-                            }),
-                          ),
-                        ]),
-                      ),
-                      Container(
-                        margin: EdgeInsets.symmetric(
-                            horizontal: 10.w, vertical: 10),
-                        decoration: BoxDecoration(
-                          borderRadius: BorderRadius.circular(12),
-                          border: Border.all(
-                            color: Colors.red,
-                            width: 1,
-                          ),
-                        ),
-                        child: Column(children: [
-                          SizedBox(
-                            height: 5,
-                          ),
-                          buildQuestionContainer(
-                              controller,
-                              controller.isUrdu
-                                  ? 'کیا آپ کو پچھلے 28 دنوں میں کوویڈ 19 ہوا ہے؟'
-                                  : 'In the last 28 days have you had COVID-19?',
-                              controller.Q3, (value) {
-                            controller.Q3 = value!;
-                            controller.update();
-                          }),
-                        ]),
-                      ),
-                      Container(
-                        margin: EdgeInsets.symmetric(horizontal: 10.w),
-                        decoration: BoxDecoration(
-                          borderRadius: BorderRadius.circular(12),
-                          border: Border.all(
-                            color: Colors.red,
-                            width: 1,
-                          ),
-                        ),
-                        child: Column(children: [
-                          SizedBox(
-                            height: 5,
-                          ),
-                          Container(
-                            child: buildQuestionContainer(
-                                controller,
-                                controller.isUrdu
-                                    ? 'کیا آپ کا کبھی ایچ آئی وی/ایڈز وائرس کے لیے ٹیسٹ مثبت آیا ہے؟'
-                                    : 'Have you ever had a positive test for the HIV/AIDS virus?',
-                                controller.Q4, (value) {
-                              controller.Q4 = value!;
-                              controller.update();
-                            }),
-                          ),
-                        ]),
-                      ),
-                      SizedBox(
-                        height: 10,
-                      ),
-                      Container(
-                        margin: EdgeInsets.symmetric(horizontal: 10.w),
-                        decoration: BoxDecoration(
-                          borderRadius: BorderRadius.circular(12),
-                          border: Border.all(
-                            color: Colors.red,
-                            width: 1,
-                          ),
-                        ),
-                        child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              SizedBox(
-                                height: 5,
-                              ),
-                              Container(
-                                child: buildQuestionContainer(
-                                    controller,
-                                    controller.isUrdu
-                                        ? 'کیا آپ کو کبھی کینسر ہوا ہے؟'
-                                        : 'Have you ever had cancer?',
-                                    controller.Q5, (value) {
-                                  controller.Q5 = value!;
-                                  controller.update();
-                                }),
-                              ),
-                            ]),
-                      ),
-                      SizedBox(
-                        height: 10,
-                      ),
-                      Container(
-                        margin: EdgeInsets.symmetric(horizontal: 10.w),
-                        decoration: BoxDecoration(
-                          borderRadius: BorderRadius.circular(12),
-                          border: Border.all(
-                            color: Colors.red,
-                            width: 1,
-                          ),
-                        ),
-                        child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              SizedBox(
-                                height: 5,
-                              ),
-                              Container(
-                                child: buildQuestionContainer(
-                                    controller,
-                                    controller.isUrdu
-                                        ? 'کیا آپ نے پچھلے 3 ماہ میں کوئی ویکسین لگوائی ہے؟'
-                                        : 'In the last 3 months have you had a vaccination?',
-                                    controller.Q6, (value) {
-                                  controller.Q6 = value!;
-                                  controller.update();
-                                }),
-                              ),
-                            ]),
-                      ),
-                      SizedBox(
-                        height: 10.h,
-                      ),
-                      Row(
-                        children: [
-                          Padding(
-                            padding: EdgeInsets.fromLTRB(2.w, 0.h, 0.w, 0),
-                            child: Checkbox(
-                              value: controller.type == 'Yes',
-                              checkColor: Colors.white,
-                              focusColor: Colors.red,
-                              activeColor: Colors.red,
-
-                              // Check if ttype is 'donor'
-                              onChanged: (bool? value) {
-                                controller.type = value == true ? 'Yes' : '';
-                                controller.terms = true;
-                                controller.update();
-                              },
-                            ),
-                          ),
-                          Expanded(
-                            child: Text(
-                              'By clicking, you agree to our terms and codition',
-                              style: TextStyle(
-                                  fontSize: 15.sp, fontWeight: FontWeight.bold),
-                            ),
+                    ),
+                    child: review
+                        ? _Review(
+                            key: const ValueKey('review'),
+                            controller: controller,
+                            answers: answers,
+                            onEdit: (index) => setState(() => _step = index),
                           )
-                        ],
-                      ),
-                      SizedBox(
-                        height: 10.h,
-                      ),
-                      Container(
-                        child: ElevatedButton(
-                          onPressed: () async {
-                            if (controller.type == 'Yes') {
-                              if (controller.Q1.isNotEmpty &&
-                                  controller.Q2.isNotEmpty &&
-                                  controller.Q3.isNotEmpty &&
-                                  controller.Q4.isNotEmpty &&
-                                  controller.Q5.isNotEmpty &&
-                                  controller.Q6.isNotEmpty) {
-                                if (controller.Q1 == 'Yes' ||
-                                    controller.Q2 == 'Yes' ||
-                                    controller.Q4 == 'Yes' ||
-                                    controller.Q5 == 'Yes') {
-                                  showDialog(
-                                    context: context,
-                                    builder: (BuildContext context) {
-                                      return AlertDialog(
-                                        title: const Text('Alert'),
-                                        content: const Text(
-                                          'You are not eligible to donate blood. You can only receive blood.\n'
-                                          'Click the OK button to create a basic account.',
-                                        ),
-                                        actions: [
-                                          TextButton(
-                                            onPressed: () async {
-                                              Navigator.pop(context);
-                                              controller.payload
-                                                  .assignAll(payload);
-                                              final newPayload = {
-                                                'deviceToken':
-                                                    controller.token.toString(),
-                                                'type': 'taker',
-                                                'status': false,
-                                                'availabledonate': false,
-                                              };
-                                              controller.payload
-                                                  .addAll(newPayload);
-
-                                              // payload.addEntries(newPayload.entries);
-                                              logSuccess(
-                                                  'JSON: ${controller.payload}');
-
-                                              bool result = await controller
-                                                  .addUser(controller.payload,
-                                                      flag: false);
-                                              if (result) {
-                                                Get.offAll(() => Dashboard());
-
-                                                SharedPreferences _pref =
-                                                    await SharedPreferences
-                                                        .getInstance();
-                                                String? id =
-                                                    _pref.getString('user_uid');
-                                                String name =
-                                                    '${payload['firstname']} ${payload['lastname']}';
-                                                controller.usereligible(id!,
-                                                    flag: false);
-                                                controller.userAddLocation(id,
-                                                    name, payload['location']);
-                                              }
-                                            },
-                                            child: const Text('OK'),
-                                          ),
-                                        ],
-                                      );
-                                    },
-                                  );
-                                } else {
-                                  controller.payload.assignAll(payload);
-                                  final newPayload = {
-                                    'deviceToken': controller.token.toString(),
-                                    'type': 'donor',
-                                    'status': false,
-                                    'availabledonate': false,
-                                  };
-                                  controller.payload.addAll(newPayload);
-
-                                  // payload.addEntries(newPayload.entries);
-                                  logSuccess('JSON: ${controller.payload}');
-
-                                  bool result = await controller
-                                      .addUser(controller.payload, flag: false);
-                                  if (result) {
-                                    Get.offAll(() => Dashboard());
-                                   
-                                    SharedPreferences _pref =
-                                        await SharedPreferences.getInstance();
-                                    String? id = _pref.getString('user_uid');
-                                    String name =
-                                        '${payload['firstname']} ${payload['lastname']}';
-                                    controller.usereligible(id!, flag: true);
-                                    controller.userAddLocation(
-                                        id, name, payload['location']);
-                                  }
-                                }
-                              } else {
-                                Get.snackbar(
-                                  "Error",
-                                  "You must check the questionnaires.",
-                                  snackPosition: SnackPosition.TOP,
-                                  snackStyle: SnackStyle.FLOATING,
-                                  backgroundColor:
-                                      Colors.red.withValues(alpha: 0.9),
-                                  colorText: Colors.white,
-                                  margin: EdgeInsets.all(10),
-                                  duration: Duration(seconds: 3),
-                                  borderRadius: 8,
-                                  icon: Icon(Icons.error, color: Colors.white),
-                                );
-                              }
-                            } else {
-                              Get.snackbar(
-                                "Error",
-                                "Please must be check Terms and Conditions.",
-                                snackPosition: SnackPosition.TOP,
-                                snackStyle: SnackStyle.FLOATING,
-                                backgroundColor:
-                                    Colors.red.withValues(alpha: 0.9),
-                                colorText: Colors.white,
-                                margin: EdgeInsets.all(10),
-                                duration: Duration(seconds: 3),
-                                borderRadius: 8,
-                                icon: Icon(Icons.error, color: Colors.white),
-                              );
-                            }
-                          },
-                          style: ButtonStyle(
-                            shape:
-                                WidgetStateProperty.all<RoundedRectangleBorder>(
-                              RoundedRectangleBorder(
-                                borderRadius: BorderRadius.circular(10.0),
-                              ),
-                            ),
-                            padding:
-                                WidgetStateProperty.all<EdgeInsetsGeometry>(
-                              // ignore: prefer_const_constructors
-                              EdgeInsets.symmetric(
-                                  vertical: 13.5, horizontal: 35.w),
-                            ),
-                            backgroundColor: WidgetStateProperty.all<Color>(
-                                const Color(0xFFDE0A1E)), // Change button color
+                        : _QuestionCard(
+                            key: ValueKey(_step),
+                            index: _step,
+                            isUrdu: controller.isUrdu,
                           ),
-                          child: Stack(
-                            alignment: Alignment.center,
-                            children: [
-                              Text(
-                                'Continue',
-                                style: TextStyle(
-                                  fontSize: 12.sp,
-                                  fontWeight: FontWeight.bold,
-                                  color: Colors.white,
-                                ),
-                              ),
-                            ],
-                          ),
+                  ),
+                ),
+                const SizedBox(height: 16),
+                if (review)
+                  AppButton('Create account',
+                      onPressed: () => _submit(controller))
+                else
+                  Row(children: [
+                    for (final String value in const ['No', 'Yes']) ...[
+                      if (value == 'Yes') const SizedBox(width: 12),
+                      Expanded(
+                        child: ChoiceTile(
+                          controller.isUrdu
+                              ? (value == 'Yes' ? 'ہاں' : 'نہیں')
+                              : value,
+                          height: 68,
+                          textStyle: AppText.title,
+                          selected: answers[_step] == value,
+                          onTap: () => _answer(controller, value),
                         ),
-                      ),
-                      SizedBox(
-                        height: 10.h,
                       ),
                     ],
-                  );
-                }),
+                  ]),
+              ]),
+            ),
           ),
-        ));
+        );
+      },
+    );
   }
+}
 
-  Widget buildQuestionContainer(QuestionsController controller, String question,
-      String groupValue, Function(String?) onChanged) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
+class _AnswerDrops extends StatelessWidget {
+  final List<String> answers;
+  final int current;
+  final ValueChanged<int> onTap;
+  const _AnswerDrops(
+      {required this.answers, required this.current, required this.onTap});
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      mainAxisAlignment: MainAxisAlignment.center,
       children: [
-        SizedBox(height: 5),
-        Padding(
-          padding: EdgeInsets.symmetric(horizontal: 20),
-          child: Text(
-            question,
-            style: TextStyle(fontSize: 15.sp, fontWeight: FontWeight.bold),
+        for (int i = 0; i < answers.length; i++)
+          Pressable(
+            semanticLabel: 'Question ${i + 1}',
+            onTap: () => onTap(i),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 6),
+              child: AnimatedScale(
+                scale: i == current ? 1.22 : 1,
+                duration: const Duration(milliseconds: 260),
+                curve: Curves.easeOutBack,
+                child: ClipPath(
+                  clipper: const BloodDropClipper(),
+                  child: Container(
+                    width: 26,
+                    height: 34,
+                    color: AppColors.blushStrong,
+                    child: LiquidFill(
+                        level: answers[i].isEmpty ? 0 : 1, amplitude: 2),
+                  ),
+                ),
+              ),
+            ),
           ),
-        ),
-        Row(
-          children: [
-            Expanded(
-              child: RadioListTile<String>(
-                title: Text(controller.isUrdu ? 'ہاں' : 'Yes'),
-                value: 'Yes',
-                activeColor: PRIMARY_COLOR,
-                groupValue: groupValue,
-                onChanged: onChanged,
-              ),
-            ),
-            Expanded(
-              child: RadioListTile<String>(
-                title: Text(controller.isUrdu ? 'نہیں' : 'No'),
-                value: 'No',
-                activeColor: PRIMARY_COLOR,
-                groupValue: groupValue,
-                onChanged: onChanged,
-              ),
-            ),
-          ],
-        ),
       ],
     );
+  }
+}
+
+class _QuestionCard extends StatelessWidget {
+  final int index;
+  final bool isUrdu;
+  const _QuestionCard({super.key, required this.index, required this.isUrdu});
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      width: double.infinity,
+      decoration:
+          BoxDecoration(color: AppColors.blush, borderRadius: dropRadius(36)),
+      child: Center(
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.all(28),
+          child: Text(
+            isUrdu ? _questions[index].$2 : _questions[index].$1,
+            textAlign: TextAlign.center,
+            textDirection: isUrdu ? TextDirection.rtl : TextDirection.ltr,
+            style: AppText.display
+                .copyWith(fontSize: 28, height: isUrdu ? 1.8 : 1.25),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _Review extends StatelessWidget {
+  final QuestionsController controller;
+  final List<String> answers;
+  final ValueChanged<int> onEdit;
+  const _Review(
+      {super.key,
+      required this.controller,
+      required this.answers,
+      required this.onEdit});
+
+  @override
+  Widget build(BuildContext context) {
+    final bool isUrdu = controller.isUrdu;
+    final bool accepted = controller.type == 'Yes';
+    return ListView(children: [
+      const Text('Check your answers', style: AppText.title),
+      const SizedBox(height: 8),
+      for (int i = 0; i < _questions.length; i++)
+        InkWell(
+          onTap: () => onEdit(i),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(vertical: 10),
+            child: Row(children: [
+              Expanded(
+                child: Text(
+                  isUrdu ? _questions[i].$2 : _questions[i].$1,
+                  textDirection: isUrdu ? TextDirection.rtl : TextDirection.ltr,
+                  style: AppText.body,
+                ),
+              ),
+              const SizedBox(width: 14),
+              StatusPill(
+                  isUrdu ? (answers[i] == 'Yes' ? 'ہاں' : 'نہیں') : answers[i],
+                  filled: answers[i] == 'Yes'),
+            ]),
+          ),
+        ),
+      const SizedBox(height: 10),
+      InkWell(
+        borderRadius: dropRadius(18),
+        onTap: () {
+          controller.type = accepted ? '' : 'Yes';
+          controller.terms = !accepted;
+          controller.update();
+        },
+        child: Container(
+          padding: const EdgeInsets.all(14),
+          decoration: BoxDecoration(
+              color: AppColors.blush, borderRadius: dropRadius(18)),
+          child: Row(children: [
+            Icon(
+                accepted
+                    ? Icons.check_circle_rounded
+                    : Icons.radio_button_unchecked_rounded,
+                color: AppColors.red),
+            const SizedBox(width: 12),
+            const Expanded(
+              child: Text('I agree to the terms and conditions',
+                  style: AppText.label),
+            ),
+          ]),
+        ),
+      ),
+    ]);
   }
 }

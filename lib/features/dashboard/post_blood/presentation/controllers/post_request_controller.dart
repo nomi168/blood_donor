@@ -1,3 +1,4 @@
+import 'package:blood_donor/common/ui/feedback.dart';
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
@@ -69,6 +70,8 @@ class PostRequestController extends GetxController {
     try {
       showLoader('please wait...');
       userLocationList.clear();
+      filteredList.clear();
+      imageList.clear();
       userLocationList = await getDonorLocations();
 
       for (var location in userLocationList) {
@@ -101,18 +104,7 @@ class PostRequestController extends GetxController {
       if (permission == LocationPermission.denied) {
         permission = await Geolocator.requestPermission();
         if (permission == LocationPermission.denied) {
-          Get.snackbar(
-            "Error",
-            "Location permission denied",
-            snackPosition: SnackPosition.TOP,
-            snackStyle: SnackStyle.FLOATING,
-            backgroundColor: Colors.red.withValues(alpha: 0.9),
-            colorText: Colors.white,
-            margin: EdgeInsets.all(10),
-            duration: Duration(seconds: 3),
-            borderRadius: 8,
-            icon: Icon(Icons.error, color: Colors.white),
-          );
+          AppSnack.error("Location permission denied.");
 
           isLoading = false;
           update();
@@ -126,7 +118,7 @@ class PostRequestController extends GetxController {
         desiredAccuracy: LocationAccuracy.high,
       );
 
-      const apiKey = "AIzaSyAn6fh8krl1H-wflk6gHJ2aWoFEGAuaseI";
+      const apiKey = "AIzaSyC0t7rU7N_NM5EJDsRAVpVYZrYWmUWwmPY";
       final url =
           "https://maps.googleapis.com/maps/api/geocode/json?latlng=${position.latitude},${position.longitude}&key=$apiKey";
 
@@ -142,18 +134,7 @@ class PostRequestController extends GetxController {
         location.text = "Address not found";
       }
     } catch (e) {
-      Get.snackbar(
-        "Error",
-        "Location permission denied",
-        snackPosition: SnackPosition.TOP,
-        snackStyle: SnackStyle.FLOATING,
-        backgroundColor: Colors.red.withValues(alpha: 0.9),
-        colorText: Colors.white,
-        margin: EdgeInsets.all(10),
-        duration: Duration(seconds: 3),
-        borderRadius: 8,
-        icon: Icon(Icons.error, color: Colors.white),
-      );
+      AppSnack.error("Location permission denied.");
     } finally {
       isLoading = false;
       update();
@@ -164,7 +145,7 @@ class PostRequestController extends GetxController {
     final DateTime? picked = await showDatePicker(
       context: context,
       initialDate: selectedDate,
-      firstDate: DateTime(2000),
+      firstDate: DateUtils.dateOnly(DateTime.now()),
       lastDate: DateTime(2101),
     );
 

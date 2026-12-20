@@ -1,295 +1,148 @@
-
+import 'package:blood_donor/common/ui/ui.dart';
 import 'package:blood_donor/core/utils/api_response.dart';
 import 'package:blood_donor/features/dashboard/menus/data/models/faqs_model.dart';
 import 'package:blood_donor/features/dashboard/menus/domain/term_condition_repository.dart';
 import 'package:flutter/material.dart';
-import 'package:sizer/sizer.dart';
-
-import 'menu_setting_screen.dart';
 
 class FAQsScreen extends StatefulWidget {
-  const FAQsScreen({super.key});
+  /// Shown instead of loading, for previews and tests.
+  final List<FaqModel>? faqs;
+  const FAQsScreen({super.key, this.faqs});
 
   @override
   State<FAQsScreen> createState() => _FAQsScreenState();
 }
 
-class _FAQsScreenState extends State<FAQsScreen>
-    with SingleTickerProviderStateMixin {
-  TextEditingController _searchController = TextEditingController();
-  String searchQuery = '';
-  late AnimationController _controller;
-  late Animation<Offset> _offsetAnimation;
-  Set<int> expandedItems = Set();
-  final TermConditionRepository _repository = TermConditionRepository();
-  List<FaqModel> faqsList = [];
-  bool isLoading = false;
+class _FAQsScreenState extends State<FAQsScreen> {
+  List<FaqModel>? _faqs;
+  String _query = '';
 
   @override
   void initState() {
     super.initState();
-    getFaqsList();
-
-    _controller = AnimationController(
-      duration: const Duration(seconds: 2),
-      vsync: this,
-    );
-    _offsetAnimation = Tween<Offset>(
-      begin: const Offset(1.0, 0.0),
-      end: Offset.zero,
-    ).animate(
-      CurvedAnimation(
-        parent: _controller,
-        curve: Curves.easeInOut,
-      ),
-    );
-    _controller.forward();
+    _faqs = widget.faqs;
+    if (_faqs == null) _load();
   }
 
-  Future<void> getFaqsList() async {
-    faqsList.clear();
-    isLoading = true;
-    faqsList = await getFaqsData();
-    isLoading = false;
-    setState(() {});
-  }
-
-  Future<List<FaqModel>> getFaqsData() async {
+  Future<void> _load() async {
+    List<FaqModel> faqs = [];
     try {
-      return await _repository.getUserData();
+      faqs = await TermConditionRepository().getUserData();
     } catch (e) {
       Helper.handleError(e, 'Error while getting faqs data!');
-      return [];
     }
-  }
-
-  @override
-  void dispose() {
-    _controller.dispose();
-    super.dispose();
+    if (mounted) setState(() => _faqs = faqs);
   }
 
   @override
   Widget build(BuildContext context) {
-    List<FaqModel> filteredFaqsList = faqsList.where((faq) {
-      return faq.question.toLowerCase().contains(searchQuery.toLowerCase()) ||
-          faq.answer.toLowerCase().contains(searchQuery.toLowerCase());
-    }).toList();
+    final String query = _query.trim().toLowerCase();
+    final List<FaqModel> shown = [
+      for (final FaqModel faq in _faqs ?? const [])
+        if (faq.question.toLowerCase().contains(query) ||
+            faq.answer.toLowerCase().contains(query))
+          faq
+    ];
     return Scaffold(
-      backgroundColor: Colors.white,
-      body: Column(
-        children: [
-          Row(
-            children: [
-              Padding(
-                padding: EdgeInsets.fromLTRB(3.w, 4.h, 0, 0),
-                child: IconButton(
-                  icon: const Icon(
-                    Icons.arrow_back_ios,
-                    size: 27,
-                    color: Colors.black54,
-                  ),
-                  onPressed: () {
-                    Navigator.pop(
-                      context,
-                      PageRouteBuilder(
-                        pageBuilder: (context, animation, secondaryAnimation) {
-                          return const MenuSettingScreen();
-                        },
-                        transitionDuration: const Duration(microseconds: 100),
-                        transitionsBuilder:
-                            (context, animation, secondaryAnimation, child) {
-                          const begin =
-                              Offset(-10.0, 0.0); // slide in from the left
-                          const end = Offset.zero;
-                          const curve = Curves.easeInOutQuart;
-
-                          var tween = Tween(begin: begin, end: end)
-                              .chain(CurveTween(curve: curve));
-                          var offsetAnimation = animation.drive(tween);
-
-                          return SlideTransition(
-                            position: offsetAnimation,
-                            child: child,
-                          );
-                        },
-                      ),
-                    );
-                  },
-                ),
-              ),
-              Padding(
-                  padding: EdgeInsets.fromLTRB(28.w, 4.h, 0, 0),
-                  child: Text(
-                    'FAQs',
-                    style: TextStyle(
-                        fontSize: 17.sp,
-                        fontWeight: FontWeight.bold,
-                        color: Colors.black54),
-                  ))
-            ],
-          ),
-          Container(
-            margin: EdgeInsets.symmetric(horizontal: 20),
+      appBar: const AppTopBar('Questions and answers'),
+      body: SafeArea(
+        child: Column(children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(20, 8, 20, 12),
             child: TextField(
-              controller: _searchController,
-              decoration: InputDecoration(
-                hintText: 'Search FAQs',
-                prefixIcon: Icon(Icons.search),
-                border: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(6.0),
-                ),
-                contentPadding: EdgeInsets.symmetric(vertical: 10),
-              ),
-              // autofocus: true,
-              onChanged: (value) {
-                setState(() {
-                  searchQuery = value;
-                });
-              },
+              onChanged: (value) => setState(() => _query = value),
+              textInputAction: TextInputAction.search,
+              style: AppText.body,
+              decoration: appInputDecoration(
+                  hint: 'Search questions', icon: Icons.search_rounded),
             ),
           ),
           Expanded(
-            child: SlideTransition(
-              position: _offsetAnimation,
-              child: SizedBox(
-                width: MediaQuery.of(context).size.width,
-                child: ListView.builder(
-                  scrollDirection: Axis.vertical,
-                  itemCount: filteredFaqsList.length,
-                  itemBuilder: (BuildContext context, int index) {
-                    var faq = filteredFaqsList[index];
-                    bool isExpanded = expandedItems.contains(index);
-
-                    return Padding(
-                      padding: const EdgeInsets.symmetric(
-                          horizontal: 16, vertical: 6),
-                      child: AnimatedContainer(
-                        duration: const Duration(milliseconds: 300),
-                        curve: Curves.easeInOut,
-                        padding: const EdgeInsets.symmetric(
-                            horizontal: 14, vertical: 12),
-                        decoration: BoxDecoration(
-                          color: Colors.white,
-                          borderRadius: BorderRadius.circular(12),
-                          boxShadow: [
-                            BoxShadow(
-                              color: Colors.black.withValues(alpha: .08),
-                              blurRadius: 12,
-                              spreadRadius: 2,
-                              offset: const Offset(0, 4),
-                            ),
-                          ],
-                          border: Border.all(
-                            color: Colors.grey.shade200,
-                            width: 1,
-                          ),
-                        ),
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            // Question with expand arrow
-                            Row(
-                              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                              children: [
-                                Expanded(
-                                  child: Text(
-                                    faq.question,
-                                    style: const TextStyle(
-                                      fontSize: 15,
-                                      fontWeight: FontWeight.w600,
-                                      color: Colors.black87,
-                                    ),
-                                  ),
-                                ),
-                                GestureDetector(
-                                  onTap: () {
-                                    setState(() {
-                                      if (isExpanded) {
-                                        expandedItems.remove(index);
-                                      } else {
-                                        expandedItems.add(index);
-                                      }
-                                    });
-                                  },
-                                  child: AnimatedRotation(
-                                    duration: const Duration(milliseconds: 300),
-                                    turns: isExpanded ? 0.5 : 0,
-                                    child: Icon(
-                                      Icons.keyboard_arrow_down_rounded,
-                                      color: Colors.blueGrey.shade700,
-                                      size: 24,
-                                    ),
-                                  ),
-                                ),
-                              ],
-                            ),
-
-                            const SizedBox(height: 8),
-
-                            // Answer text with animation
-                            AnimatedCrossFade(
-                              duration: const Duration(milliseconds: 300),
-                              crossFadeState: isExpanded
-                                  ? CrossFadeState.showFirst
-                                  : CrossFadeState.showSecond,
-                              firstChild: Text(
-                                faq.answer,
-                                style: const TextStyle(
-                                  fontSize: 13,
-                                  color: Colors.black87,
-                                  height: 1.4,
-                                ),
-                              ),
-                              secondChild: Text(
-                                faq.answer,
-                                maxLines: 2,
-                                overflow: TextOverflow.ellipsis,
-                                style: const TextStyle(
-                                  fontSize: 13,
-                                  color: Colors.black54,
-                                  height: 1.4,
-                                ),
-                              ),
-                            ),
-
-                            // Read more / less (only when long answer)
-                            if (faq.answer.length > 110)
-                              Align(
-                                alignment: Alignment.centerRight,
-                                child: GestureDetector(
-                                  onTap: () {
-                                    setState(() {
-                                      if (isExpanded) {
-                                        expandedItems.remove(index);
-                                      } else {
-                                        expandedItems.add(index);
-                                      }
-                                    });
-                                  },
-                                  child: Padding(
-                                    padding: const EdgeInsets.only(top: 6),
-                                    child: Text(
-                                      isExpanded ? "Read less" : "Read more",
-                                      style: TextStyle(
-                                        fontSize: 12,
-                                        fontWeight: FontWeight.w600,
-                                        color: Colors.red.shade600,
-                                      ),
-                                    ),
-                                  ),
-                                ),
-                              ),
-                          ],
+            child: _faqs == null
+                ? const SkeletonList(itemHeight: 64)
+                : shown.isEmpty
+                    ? EmptyView(
+                        title: query.isEmpty
+                            ? 'No questions yet'
+                            : 'Nothing found',
+                        message: query.isEmpty
+                            ? 'Answers to common questions will be listed here.'
+                            : 'Try a different word.')
+                    : ListView.separated(
+                        padding: const EdgeInsets.fromLTRB(20, 4, 20, 24),
+                        itemCount: shown.length,
+                        separatorBuilder: (_, __) => const SizedBox(height: 10),
+                        itemBuilder: (_, index) => Reveal(
+                          key: ValueKey(shown[index].question),
+                          index: index,
+                          child: _Question(faq: shown[index]),
                         ),
                       ),
-                    );
-                  },
+          ),
+        ]),
+      ),
+    );
+  }
+}
+
+class _Question extends StatefulWidget {
+  final FaqModel faq;
+  const _Question({required this.faq});
+
+  @override
+  State<_Question> createState() => _QuestionState();
+}
+
+class _QuestionState extends State<_Question> {
+  bool _open = false;
+
+  @override
+  Widget build(BuildContext context) {
+    const Duration duration = Duration(milliseconds: 260);
+    return Semantics(
+      button: true,
+      expanded: _open,
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: () => setState(() => _open = !_open),
+        child: AnimatedContainer(
+          duration: duration,
+          padding: const EdgeInsets.all(18),
+          decoration: BoxDecoration(
+            color: _open ? AppColors.blush : AppColors.white,
+            border:
+                Border.all(color: _open ? AppColors.blush : AppColors.line),
+            borderRadius: dropRadius(20),
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Expanded(
+                    child: Text(widget.faq.question,
+                        style: AppText.label.copyWith(fontSize: 16))),
+                const SizedBox(width: 12),
+                AnimatedRotation(
+                  turns: _open ? .5 : 0,
+                  duration: duration,
+                  child: const Icon(Icons.keyboard_arrow_down_rounded,
+                      color: AppColors.red),
                 ),
+              ]),
+              AnimatedSize(
+                duration: duration,
+                curve: Curves.easeOutCubic,
+                alignment: Alignment.topCenter,
+                child: _open
+                    ? Padding(
+                        padding: const EdgeInsets.only(top: 10),
+                        child: Text(widget.faq.answer, style: AppText.body),
+                      )
+                    : const SizedBox(width: double.infinity),
               ),
-            ),
-          )
-        ],
+            ],
+          ),
+        ),
       ),
     );
   }

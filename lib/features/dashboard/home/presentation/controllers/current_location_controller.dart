@@ -1,3 +1,5 @@
+import 'package:blood_donor/core/theme/app_theme.dart';
+import 'package:blood_donor/common/ui/feedback.dart';
 import 'dart:async';
 import 'dart:convert';
 import 'dart:math';
@@ -81,7 +83,7 @@ class CurrentLocationController extends GetxController {
       }
 
       if (permission == LocationPermission.deniedForever) {
-        Get.snackbar("Error", "Location permission permanently denied");
+        AppSnack.error("Location permission permanently denied.");
         return;
       }
 
@@ -116,8 +118,8 @@ class CurrentLocationController extends GetxController {
           circleId: const CircleId('DestinationCircle'),
           center: donorLatLng,
           radius: 19,
-          fillColor: Colors.green.withValues(alpha: .3),
-          strokeColor: Colors.green,
+          fillColor: AppColors.red.withValues(alpha: .3),
+          strokeColor: AppColors.red,
           strokeWidth: 4,
         ));
 
@@ -208,18 +210,7 @@ class CurrentLocationController extends GetxController {
 
       if (distanceInKm.value < 0.10) {
         positionStream?.cancel();
-        Get.snackbar(
-          "Arrived",
-          "You have reached the donor location!",
-          snackPosition: SnackPosition.TOP,
-          snackStyle: SnackStyle.FLOATING,
-          backgroundColor: Colors.green.withValues(alpha: 0.9),
-          colorText: Colors.white,
-          margin: EdgeInsets.all(10),
-          duration: Duration(seconds: 3),
-          borderRadius: 8,
-          icon: Icon(Icons.check_circle, color: Colors.white),
-        );
+        AppSnack.success("You have reached the donor location!", title: "Arrived");
         SharedPreferences prefs = await SharedPreferences.getInstance();
         bool isReceived = await prefs.getBool('ID_${model.id}') ?? false;
         if (isReceived) {
@@ -269,7 +260,7 @@ class CurrentLocationController extends GetxController {
 
   Future<void> _updateRoute(LatLng from, LatLng to) async {
     try {
-      const apiKey = "AIzaSyAn6fh8krl1H-wflk6gHJ2aWoFEGAuaseI";
+      const apiKey = "AIzaSyC0t7rU7N_NM5EJDsRAVpVYZrYWmUWwmPY";
       final url =
           "https://maps.googleapis.com/maps/api/directions/json?origin=${from.latitude},${from.longitude}&destination=${to.latitude},${to.longitude}&key=$apiKey";
 
@@ -291,7 +282,7 @@ class CurrentLocationController extends GetxController {
         ..clear()
         ..add(Polyline(
           polylineId: const PolylineId('DynamicPath'),
-          color: Colors.redAccent,
+          color: AppColors.red,
           width: 5,
           points: polylineCoordinates,
         ));
