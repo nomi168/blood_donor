@@ -18,7 +18,7 @@ class OtpController extends GetxController {
   bool get isClickedResend => _isClickedResend;
   @override
   void onInit() {
-    email.text=userEmail;
+    email.text = userEmail;
     onLoadSend();
     super.onInit();
   }

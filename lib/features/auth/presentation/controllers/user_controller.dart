@@ -25,6 +25,7 @@ class UserController extends GetxController {
       controller.update();
     }
     Push.keepToken();
+    user.alerts.remember();
   }
 
   @override
@@ -41,6 +42,8 @@ class UserController extends GetxController {
       final UserModel? loaded = await getUserDataByEmail();
       // Someone may have signed in while this was loading, keep them
       userModel ??= loaded;
+      // The choice made on another phone, or before signing out
+      userModel?.alerts.remember();
     }
 
     update();

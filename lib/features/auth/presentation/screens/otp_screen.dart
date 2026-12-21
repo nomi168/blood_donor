@@ -107,7 +107,7 @@ class OtpScreen extends StatelessWidget {
                       EmailOTP.config(
                           appEmail: "me@rohitchouhan.com",
                           appName: "Email OTP",
-                          expiry : 30000,
+                          expiry: 30000,
                           otpLength: 4,
                           otpType: OTPType.numeric);
                       if (await EmailOTP.sendOTP(

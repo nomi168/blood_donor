@@ -60,5 +60,4 @@ class InviteController extends GetxController {
     }
     AppSnack.error('Your messages app could not be opened.');
   }
-
 }

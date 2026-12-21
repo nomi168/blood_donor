@@ -1,3 +1,4 @@
+import 'package:blood_donor/core/utils/alert_settings.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 
 class UserModel {
@@ -18,6 +19,9 @@ class UserModel {
   final int bloodcount;
   final Timestamp createdat;
 
+  /// How notifications should reach this user.
+  final AlertSettings alerts;
+
   UserModel(
       {required this.id,
       required this.firstname,
@@ -34,7 +38,8 @@ class UserModel {
       required this.availabledonate,
       required this.bloodgroup,
       required this.bloodcount,
-      required this.createdat});
+      required this.createdat,
+      this.alerts = const AlertSettings()});
 
   factory UserModel.fromJson(Map<String, dynamic> json) {
     return UserModel(
@@ -55,7 +60,8 @@ class UserModel {
         bloodcount: json['blood_count'] ?? 0,
         createdat: json['created_at'] is Timestamp
             ? json['created_at']
-            : Timestamp(0, 0));
+            : Timestamp(0, 0),
+        alerts: AlertSettings.of(json));
   }
 
   Map<String, dynamic> toJson() {
@@ -75,7 +81,9 @@ class UserModel {
       'availabledonate': availabledonate,
       'bloodgroup': bloodgroup,
       'blood_count': bloodcount,
-      'created_at': createdat
+      'created_at': createdat,
+      'alert_sound': alerts.sound,
+      'alert_vibrate': alerts.vibrate,
     };
   }
 }

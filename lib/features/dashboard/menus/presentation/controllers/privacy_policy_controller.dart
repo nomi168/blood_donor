@@ -7,15 +7,11 @@ class PrivacyPolicyController extends GetxController {
   String privacy_policy = '';
   bool isLoading = false;
 
-
   @override
-void onInit() {
-  getPrivacyPolicyData();
-  super.onInit();
-}
-
-
-
+  void onInit() {
+    getPrivacyPolicyData();
+    super.onInit();
+  }
 
   Future<void> getPrivacyPolicyData() async {
     isLoading = true;

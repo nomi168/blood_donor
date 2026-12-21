@@ -56,6 +56,7 @@ void main() async {
   await NotificationStorage.initializeNotificationsStorage1();
   Get.put(NotificationsProvider(), permanent: true);
   NotificationServices.requestNotificationPermission();
+  NotificationServices.createChannels();
   FirebaseAnalytics analytics = FirebaseAnalytics.instance;
   FirebaseAnalyticsObserver observer =
       FirebaseAnalyticsObserver(analytics: analytics);

@@ -13,6 +13,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:get/get.dart';
 // ignore: depend_on_referenced_packages
 import 'package:google_maps_flutter_platform_interface/google_maps_flutter_platform_interface.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:sizer/sizer.dart';
 
 import 'fake_maps.dart';
@@ -27,6 +28,7 @@ Future<void> prepareApp() async {
   setupFirebaseCoreMocks();
   await Firebase.initializeApp();
   GoogleMapsFlutterPlatform.instance = FakeMaps();
+  SharedPreferences.setMockInitialValues({});
   await _loadFonts();
 }
 

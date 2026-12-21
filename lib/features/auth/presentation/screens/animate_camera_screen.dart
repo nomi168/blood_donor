@@ -52,9 +52,8 @@ class _FaceScanCameraState extends State<FaceScanCamera>
               : CameraLensDirection.back),
       orElse: () => cameras.first,
     );
-    final CameraController next = CameraController(
-        selected, ResolutionPreset.medium,
-        enableAudio: false);
+    final CameraController next =
+        CameraController(selected, ResolutionPreset.medium, enableAudio: false);
     controller = next;
     await next.initialize();
     if (mounted) setState(() {});
@@ -179,8 +178,8 @@ class FaceFramePainter extends CustomPainter {
         (size.width - width) / 2, size.height * .11, width, height);
     final Path drop = bloodDropPath(frame.size).shift(frame.topLeft);
     canvas.drawPath(
-      Path.combine(PathOperation.difference,
-          Path()..addRect(Offset.zero & size), drop),
+      Path.combine(
+          PathOperation.difference, Path()..addRect(Offset.zero & size), drop),
       Paint()..color = AppColors.white,
     );
     canvas.save();

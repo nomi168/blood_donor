@@ -6,6 +6,8 @@ import 'package:blood_donor/features/dashboard/account/domain/account_repository
 
 import 'package:flutter_easyloading/flutter_easyloading.dart';
 import 'package:get/get.dart';
+import 'package:blood_donor/features/splashscreens/presentation/screens/main_splash_screen.dart';
+import 'package:flutter/foundation.dart';
 import 'package:restart_app/restart_app.dart';
 
 class UserSwticherController extends GetxController {
@@ -69,10 +71,23 @@ class UserSwticherController extends GetxController {
         checkExistDonor ||
         await addingDonorSwitcher(email);
     if (ready && await updateUserType(role, email)) {
-      Restart.restartApp();
+      await _restart();
     } else {
       AppSnack.error('Your role could not be changed. Please try again.');
     }
+  }
+
+  /// Android starts the app again. iOS can't, so the user is loaded again
+  /// and the app opens from its start.
+  Future<void> _restart() async {
+    if (defaultTargetPlatform != TargetPlatform.iOS) {
+      await Restart.restartApp();
+      return;
+    }
+    final UserController user = UserController.to;
+    user.userModel = null;
+    await user.getUserData();
+    Get.offAll(() => const MainSplash());
   }
 
   Future<bool> checkingDonorSwitcher(String email) async {

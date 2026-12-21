@@ -16,34 +16,35 @@ class SettingsScreen extends StatelessWidget {
         child: GetBuilder<SettingController>(
           init: SettingController(),
           builder: (controller) {
-            Widget toggle(IconData icon, String title, bool value,
-                    ValueChanged<bool> set) =>
+            Widget toggle(IconData icon, String title, String subtitle,
+                    bool value, ValueChanged<bool> set) =>
                 MenuRow(
                   icon: icon,
                   title: title,
-                  onTap: () {
-                    set(!value);
-                    controller.update();
-                  },
-                  trailing: DropSwitch(
-                      label: title,
-                      value: value,
-                      onChanged: (on) {
-                        set(on);
-                        controller.update();
-                      }),
+                  subtitle: subtitle,
+                  onTap: () => set(!value),
+                  trailing:
+                      DropSwitch(label: title, value: value, onChanged: set),
                 );
             return ListView(
               padding: const EdgeInsets.fromLTRB(20, 8, 20, 24),
               children: [
                 const SectionTitle('Notifications'),
                 const SizedBox(height: 6),
-                toggle(Icons.volume_up_outlined, 'Sound',
-                    controller.isSwitched, (on) => controller.isSwitched = on),
-                toggle(Icons.vibration_rounded, 'Vibrate',
-                    controller.isSwitched1, (on) => controller.isSwitched1 = on),
-                toggle(Icons.notifications_off_outlined, 'Muted',
-                    controller.isSwitched2, (on) => controller.isSwitched2 = on),
+                toggle(Icons.volume_up_outlined, 'Sound', 'Notifications beep',
+                    controller.isSound, controller.setSound),
+                toggle(
+                    Icons.notifications_off_outlined,
+                    'Muted',
+                    'Notifications make no sound',
+                    controller.isMuted,
+                    controller.setMuted),
+                toggle(
+                    Icons.vibration_rounded,
+                    'Vibrate',
+                    'Notifications vibrate',
+                    controller.isVibrate,
+                    controller.setVibrate),
                 const SizedBox(height: 22),
                 const SectionTitle('More'),
                 const SizedBox(height: 6),

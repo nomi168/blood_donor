@@ -110,8 +110,7 @@ class _QuestionState extends State<_Question> {
           padding: const EdgeInsets.all(18),
           decoration: BoxDecoration(
             color: _open ? AppColors.blush : AppColors.white,
-            border:
-                Border.all(color: _open ? AppColors.blush : AppColors.line),
+            border: Border.all(color: _open ? AppColors.blush : AppColors.line),
             borderRadius: dropRadius(20),
           ),
           child: Column(

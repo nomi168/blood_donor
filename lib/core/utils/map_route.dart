@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'dart:math' as math;
 
 import 'package:blood_donor/core/utils/console_logs.dart';
+import 'package:flutter/foundation.dart';
 import 'package:geocoding/geocoding.dart';
 import 'package:geolocator/geolocator.dart';
 import 'package:get/get.dart';
@@ -48,13 +49,24 @@ Future<LatLng?> findPlace(String address) async {
   }
   if (_places[text] case final LatLng known) return known;
   try {
-    final List<Location> found =
-        await locationFromAddress(text).timeout(const Duration(seconds: 12));
+    final List<Location> found = await _lookUp(text);
     if (found.isEmpty) return null;
     return _places[text] = LatLng(found.first.latitude, found.first.longitude);
   } on NoResultFoundException {
     return null;
   }
+}
+
+Future<void> _geocoderIsFree = Future.value();
+
+/// iOS looks up one address at a time and refuses the rest.
+Future<List<Location>> _lookUp(String text) {
+  Future<List<Location>> ask() =>
+      locationFromAddress(text).timeout(const Duration(seconds: 12));
+  if (defaultTargetPlatform != TargetPlatform.iOS) return ask();
+  final Future<List<Location>> found = _geocoderIsFree.then((_) => ask());
+  _geocoderIsFree = found.then((_) {}, onError: (_) {});
+  return found;
 }
 
 /// Where this phone is. Throws a [MapProblem] when it may not know. With

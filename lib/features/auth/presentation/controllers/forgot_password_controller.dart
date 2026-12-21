@@ -1,4 +1,3 @@
-
 import 'package:blood_donor/core/constants.dart';
 import 'package:blood_donor/core/utils/api_response.dart';
 import 'package:blood_donor/features/auth/data/models/user_model.dart';
@@ -31,12 +30,11 @@ class ForgotPasswordController extends GetxController {
       Helper.handleError(e, "Error while checking email!");
       return null;
     } finally {
-      
       await EasyLoading.dismiss();
     }
   }
 
-  Future<UserModel?> forgotPassword(Map<String,dynamic> payload) async {
+  Future<UserModel?> forgotPassword(Map<String, dynamic> payload) async {
     try {
       showLoader('updating password...');
       return await _authRepository.forgotPassword(payload);

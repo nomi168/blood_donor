@@ -1,8 +1,10 @@
 import 'dart:convert';
 
+import 'package:blood_donor/core/utils/alert_settings.dart';
 import 'package:blood_donor/core/utils/console_logs.dart';
 import 'package:blood_donor/features/auth/presentation/controllers/user_controller.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:flutter/foundation.dart';
 import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:flutter/services.dart';
 import 'package:get/get.dart';
@@ -41,6 +43,7 @@ abstract final class Push {
       required String title,
       required String body,
       String type = 'request_notification',
+      AlertSettings alerts = const AlertSettings(),
       http.Client? client,
       Future<void> Function(String userId, String token) forget =
           forgetToken}) async {
@@ -53,7 +56,7 @@ abstract final class Push {
           Uri.parse(
               'https://fcm.googleapis.com/v1/projects/blood-app-8f4c2/messages:send'),
           headers: {'Content-Type': 'application/json'},
-          body: jsonEncode(_message(token, title, body, type)));
+          body: jsonEncode(_message(token, title, body, type, alerts)));
       if (response.statusCode == 200) {
         logSuccess('Notification sent to user $userId');
         return true;
@@ -88,7 +91,8 @@ abstract final class Push {
             token: user['deviceToken'] ?? '',
             title: title,
             body: body('${user['firstname']} ${user['lastname']}'),
-            type: type)) {
+            type: type,
+            alerts: AlertSettings.of(user))) {
           return true;
         }
       }
@@ -102,9 +106,10 @@ abstract final class Push {
       response.statusCode == 404 && response.body.contains('UNREGISTERED');
 
   // FCM v1 rejects the whole message if it has a field it doesn't know, so
-  // sound and priority have to sit exactly where they are here.
-  static Map<String, dynamic> _message(
-          String token, String title, String body, String type) =>
+  // sound and priority have to sit exactly where they are here. With the app
+  // closed the phone follows this message, so it carries the reader's choice.
+  static Map<String, dynamic> _message(String token, String title, String body,
+          String type, AlertSettings alerts) =>
       {
         'message': {
           'token': token,
@@ -112,8 +117,10 @@ abstract final class Push {
           'android': {
             'priority': 'HIGH',
             'notification': {
-              'sound': 'custom_sound',
-              'default_vibrate_timings': true,
+              // Android 8 and newer: the channel decides sound and vibration
+              'channel_id': alerts.channelId,
+              if (alerts.sound) 'sound': 'custom_sound',
+              if (alerts.vibrate) 'default_vibrate_timings': true,
               'icon': 'ic_blood_request',
               'color': '#DE0A1E',
             },
@@ -121,7 +128,8 @@ abstract final class Push {
           'apns': {
             'payload': {
               'aps': {
-                'sound': 'custom_sound.wav',
+                // An iPhone vibrates with the sound, as set on the phone
+                if (alerts.sound) 'sound': 'custom_sound.wav',
                 'alert': {'title': title, 'body': body},
               }
             }
@@ -141,6 +149,13 @@ abstract final class Push {
     final user = UserController.to.userModel;
     if (user == null) return;
     try {
+      if (token == null && defaultTargetPlatform == TargetPlatform.iOS) {
+        // An iPhone has no token before Apple has registered it
+        for (int i = 0; i < 10; i++) {
+          if (await FirebaseMessaging.instance.getAPNSToken() != null) break;
+          await Future<void>.delayed(const Duration(seconds: 1));
+        }
+      }
       token ??= await FirebaseMessaging.instance.getToken();
       if (token == null || token.isEmpty) return;
       await (await _userDoc(user.id))?.update({'deviceToken': token});

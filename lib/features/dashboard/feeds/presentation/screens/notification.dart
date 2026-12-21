@@ -1,12 +1,15 @@
+import 'package:blood_donor/core/utils/alert_settings.dart';
 import 'package:blood_donor/core/utils/console_logs.dart';
+import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart';
 import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 
 class NotificationServices {
   FirebaseMessaging messaging = FirebaseMessaging.instance;
 
-  static final FlutterLocalNotificationsPlugin _flutterLocalNotificationsPlugin =
-      FlutterLocalNotificationsPlugin();
+  static final FlutterLocalNotificationsPlugin
+      _flutterLocalNotificationsPlugin = FlutterLocalNotificationsPlugin();
 
   static void requestNotificationPermission() async {
     NotificationSettings settings = await FirebaseMessaging.instance
@@ -34,8 +37,38 @@ class NotificationServices {
     await _flutterLocalNotificationsPlugin.initialize(
       const InitializationSettings(
           android: AndroidInitializationSettings('@mipmap/ic_launcher'),
-          iOS: DarwinInitializationSettings()),
+          // Asked for together with Firebase, at the start
+          iOS: DarwinInitializationSettings(
+              requestAlertPermission: false,
+              requestBadgePermission: false,
+              requestSoundPermission: false)),
     );
+  }
+
+  /// Android: one channel per choice of sound and vibration. They have to
+  /// exist before a notification arrives with the app closed.
+  static Future<void> createChannels() async {
+    final android =
+        _flutterLocalNotificationsPlugin.resolvePlatformSpecificImplementation<
+            AndroidFlutterLocalNotificationsPlugin>();
+    if (android == null) return;
+    try {
+      for (final AlertSettings alerts in AlertSettings.all) {
+        await android.createNotificationChannel(AndroidNotificationChannel(
+          alerts.channelId,
+          alerts.channelName,
+          description: 'Blood requests and messages',
+          importance: Importance.max,
+          playSound: alerts.sound,
+          sound: alerts.sound
+              ? const RawResourceAndroidNotificationSound('custom_sound')
+              : null,
+          enableVibration: alerts.vibrate,
+        ));
+      }
+    } catch (e) {
+      logError('The notification channels could not be made: $e');
+    }
   }
 
   /// Null when the phone has no token, for example without internet.
@@ -75,24 +108,36 @@ class NotificationServices {
     if (notification == null) return;
 
     await (_ready ??= _initialize());
+    final AlertSettings alerts = await AlertSettings.load();
     await _flutterLocalNotificationsPlugin.show(
       // Its own id, or it would replace the one before
       message.hashCode & 0x7fffffff,
       notification.title,
       notification.body,
-      const NotificationDetails(
+      NotificationDetails(
         android: AndroidNotificationDetails(
-            // The default channel in AndroidManifest.xml
-            'high_importance_channel',
-            'High Importance Notification',
+            alerts.channelId, alerts.channelName,
             channelDescription: 'Blood requests and messages',
             importance: Importance.max,
             priority: Priority.high,
-            sound: RawResourceAndroidNotificationSound('custom_sound'),
+            playSound: alerts.sound,
+            sound: alerts.sound
+                ? const RawResourceAndroidNotificationSound('custom_sound')
+                : null,
+            enableVibration: alerts.vibrate,
             icon: '@mipmap/ic_launcher'),
         iOS: DarwinNotificationDetails(
-            presentAlert: true, presentBadge: true, presentSound: true),
+            presentAlert: true,
+            presentBadge: true,
+            presentSound: alerts.sound,
+            sound: alerts.sound ? 'custom_sound.wav' : null),
       ),
     );
+    // An iPhone only vibrates together with a sound
+    if (defaultTargetPlatform == TargetPlatform.iOS &&
+        alerts.isMuted &&
+        alerts.vibrate) {
+      await HapticFeedback.vibrate();
+    }
   }
 }

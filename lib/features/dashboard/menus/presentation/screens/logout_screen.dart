@@ -52,8 +52,7 @@ class _LogoutScreenState extends State<LogoutScreen> {
                     Text(
                         'Come back soon. Someone near you may need your blood group.',
                         textAlign: TextAlign.center,
-                        style:
-                            AppText.body.copyWith(color: AppColors.inkSoft)),
+                        style: AppText.body.copyWith(color: AppColors.inkSoft)),
                   ]),
                 ),
               ),

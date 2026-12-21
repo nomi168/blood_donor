@@ -4,6 +4,7 @@ import 'package:blood_donor/core/utils/app_version.dart';
 import 'package:blood_donor/features/dashboard/home/presentation/screens/dashboard.dart';
 import 'package:blood_donor/features/splashscreens/domain/splashscreen_repository.dart';
 import 'package:blood_donor/main.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:get/get.dart';
@@ -30,7 +31,8 @@ class MainSplahscreenController extends GetxController {
     await getNewAppVersion();
 
     final BuildContext? context = navigatorKey.currentContext;
-    if (isUpdateNeeded(appVersion, newAppVersion) &&
+    if (_storeUrl != null &&
+        isUpdateNeeded(appVersion, newAppVersion) &&
         context != null &&
         context.mounted) {
       showUpdateDialog(context);
@@ -45,11 +47,18 @@ class MainSplahscreenController extends GetxController {
     update();
   }
 
-  void openPlayStore() async {
-    const playStoreUrl =
-        'https://play.google.com/store/apps/details?id=com.pakistan.Ebloodpakistan';
+  /// Fill in the App Store link once the app is there. Until then iPhones are
+  /// not asked to update.
+  static const String appStoreUrl = '';
 
-    final uri = Uri.parse(playStoreUrl);
+  static bool get _isIos => defaultTargetPlatform == TargetPlatform.iOS;
+
+  String? get _storeUrl => _isIos
+      ? (appStoreUrl.isEmpty ? null : appStoreUrl)
+      : 'https://play.google.com/store/apps/details?id=com.pakistan.Ebloodpakistan';
+
+  void openPlayStore() async {
+    final uri = Uri.parse(_storeUrl!);
 
     if (await canLaunchUrl(uri)) {
       await launchUrl(uri, mode: LaunchMode.externalApplication);
@@ -69,9 +78,11 @@ class MainSplahscreenController extends GetxController {
               'A new version of eBlood is ready. Update the app to keep requesting and donating blood.',
           actions: [
             AppButton('Update', onPressed: openPlayStore),
-            AppButton('Close app',
-                style: AppButtonStyle.soft,
-                onPressed: () => SystemNavigator.pop()),
+            // iOS doesn't let an app close itself
+            if (!_isIos)
+              AppButton('Close app',
+                  style: AppButtonStyle.soft,
+                  onPressed: () => SystemNavigator.pop()),
           ],
         ),
       ),

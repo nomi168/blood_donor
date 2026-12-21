@@ -1,5 +1,6 @@
 import 'dart:convert';
 
+import 'package:blood_donor/core/utils/alert_settings.dart';
 import 'package:blood_donor/core/utils/push.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
@@ -13,8 +14,11 @@ void main() {
     sent = [];
   });
 
-  Future<bool> send(int status, String answer, {String token = 'old'}) =>
+  Future<bool> send(int status, String answer,
+          {String token = 'old',
+          AlertSettings alerts = const AlertSettings()}) =>
       Push.send(
+          alerts: alerts,
           userId: 'u1',
           token: token,
           title: 'Blood Request',
@@ -52,5 +56,51 @@ void main() {
   test('nothing is sent to a user without a phone', () async {
     expect(await send(200, '{}', token: ''), isFalse);
     expect(sent, isEmpty);
+  });
+
+  group("the reader's choice", () {
+    Future<(Map, Map)> sentWith(AlertSettings alerts) async {
+      await send(200, '{}', alerts: alerts);
+      final message = sent.last['message'];
+      return (
+        message['android']['notification'] as Map,
+        message['apns']['payload']['aps'] as Map
+      );
+    }
+
+    test('sound and vibration', () async {
+      final (android, ios) = await sentWith(const AlertSettings());
+      expect(android['channel_id'], 'alerts_sound_vibrate');
+      expect(android['sound'], 'custom_sound');
+      expect(android['default_vibrate_timings'], isTrue);
+      expect(ios['sound'], 'custom_sound.wav');
+    });
+
+    test('muted, but vibrating', () async {
+      final (android, ios) = await sentWith(const AlertSettings(sound: false));
+      expect(android['channel_id'], 'alerts_vibrate');
+      expect(android.containsKey('sound'), isFalse);
+      expect(android['default_vibrate_timings'], isTrue);
+      expect(ios.containsKey('sound'), isFalse);
+    });
+
+    test('sound without vibration', () async {
+      final (android, _) = await sentWith(const AlertSettings(vibrate: false));
+      expect(android['channel_id'], 'alerts_sound');
+      expect(android.containsKey('default_vibrate_timings'), isFalse);
+    });
+
+    test('silent', () async {
+      final (android, ios) =
+          await sentWith(const AlertSettings(sound: false, vibrate: false));
+      expect(android['channel_id'], 'alerts_silent');
+      expect(ios.containsKey('sound'), isFalse);
+    });
+  });
+
+  test('a user who never chose hears and feels everything', () {
+    expect(AlertSettings.of({}), const AlertSettings());
+    expect(AlertSettings.of({'alert_sound': false, 'alert_vibrate': true}),
+        const AlertSettings(sound: false));
   });
 }

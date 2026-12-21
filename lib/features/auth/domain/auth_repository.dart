@@ -33,7 +33,8 @@ class AuthRepository {
     }
   }
 
-  Future<bool> addUser(Map<String,dynamic> payload, {bool flag = false}) async {
+  Future<bool> addUser(Map<String, dynamic> payload,
+      {bool flag = false}) async {
     try {
       return await _authDataSource.addUser(payload, flag: flag);
     } catch (e) {
@@ -65,7 +66,7 @@ class AuthRepository {
     }
   }
 
-  Future<UserModel?> forgotPassword(Map<String,dynamic> payload) async {
+  Future<UserModel?> forgotPassword(Map<String, dynamic> payload) async {
     try {
       return await _authDataSource.forgotPassword(payload);
     } catch (e) {

@@ -29,8 +29,7 @@ class RemoteAuthDataSource {
         logError("Email found in Firestore users collection.");
 
         return true;
-      }
-      else {
+      } else {
         return false;
       }
 
@@ -42,8 +41,6 @@ class RemoteAuthDataSource {
       // if (signInMethods.isNotEmpty) {
       //   return false;
       // }
-
-      
     } catch (error) {
       rethrow;
     }
@@ -188,7 +185,8 @@ class RemoteAuthDataSource {
     }
   }
 
-  Future<bool> addUser(Map<String,dynamic> paylaod, {bool flag = false}) async {
+  Future<bool> addUser(Map<String, dynamic> paylaod,
+      {bool flag = false}) async {
     try {
       CollectionReference users =
           FirebaseFirestore.instance.collection('users');
@@ -318,7 +316,7 @@ class RemoteAuthDataSource {
   //   }
   // }
 
-  Future<UserModel?> forgotPassword(Map<String,dynamic> payload) async {
+  Future<UserModel?> forgotPassword(Map<String, dynamic> payload) async {
     try {
       FirebaseFirestore firestore = FirebaseFirestore.instance;
 
@@ -339,7 +337,7 @@ class RemoteAuthDataSource {
           'password': payload['password']
           // replace _newPassword with your password variable
         });
-         DocumentSnapshot updatedDoc = await FirebaseFirestore.instance
+        DocumentSnapshot updatedDoc = await FirebaseFirestore.instance
             .collection('users')
             .doc(userId)
             .get();
@@ -364,7 +362,6 @@ class RemoteAuthDataSource {
     try {
       SharedPreferences prefs = await SharedPreferences.getInstance();
       String? userEmail = prefs.getString('user_email');
-      
 
       if (userEmail == null || userEmail.isEmpty) {
         // Get.snackbar(

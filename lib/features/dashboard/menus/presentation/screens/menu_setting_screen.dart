@@ -13,8 +13,8 @@ class MenuSettingScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    Widget row(IconData icon, String title, Widget page) => MenuRow(
-        icon: icon, title: title, onTap: () => openPage(context, page));
+    Widget row(IconData icon, String title, Widget page) =>
+        MenuRow(icon: icon, title: title, onTap: () => openPage(context, page));
     return Scaffold(
       appBar: const AppTopBar('Menu'),
       body: SafeArea(

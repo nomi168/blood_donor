@@ -5,7 +5,7 @@
 	<key>CFBundleDevelopmentRegion</key>
 	<string>$(DEVELOPMENT_LANGUAGE)</string>
 	<key>CFBundleDisplayName</key>
-	<string>Blood Donor</string>
+	<string>E Blood</string>
 	<key>CFBundleExecutable</key>
 	<string>$(EXECUTABLE_NAME)</string>
 	<key>CFBundleIdentifier</key>
@@ -13,7 +13,7 @@
 	<key>CFBundleInfoDictionaryVersion</key>
 	<string>6.0</string>
 	<key>CFBundleName</key>
-	<string>blood_donor</string>
+	<string>E Blood</string>
 	<key>CFBundlePackageType</key>
 	<string>APPL</string>
 	<key>CFBundleShortVersionString</key>
@@ -34,24 +34,7 @@
 		<string>UIInterfaceOrientationLandscapeLeft</string>
 		<string>UIInterfaceOrientationLandscapeRight</string>
 	</array>
-	<key>LSApplicationQueriesSchemes</key>
-	<array>
-  		<string>sms</string>
-  		<string>tel</string>
-	</array>
-	<key>NSContactsUsageDescription</key>
-	<string>This app requires access to contacts.</string>
-	<key>NSMicrophoneUsageDescription</key>
-	<string>This app requires access to send SMS.</string>
 	<key>UISupportedInterfaceOrientations~ipad</key>
-	<key>NSPhotoLibraryUsageDescription</key>
-<string>We need your permission to access the photo library</string>
-<key>NSCameraUsageDescription</key>
-<string>We need your permission to use the camera</string>
-<key>NSMicrophoneUsageDescription</key>
-<string>Your app needs microphone access for voice calls</string>
-
-
 	<array>
 		<string>UIInterfaceOrientationPortrait</string>
 		<string>UIInterfaceOrientationPortraitUpsideDown</string>
@@ -62,5 +45,39 @@
 	<true/>
 	<key>UIApplicationSupportsIndirectInputEvents</key>
 	<true/>
+
+	<!-- Notifications arrive while the app is closed -->
+	<key>UIBackgroundModes</key>
+	<array>
+		<string>remote-notification</string>
+	</array>
+
+	<!-- Links the app opens: calls, SMS, e-mail and WhatsApp -->
+	<key>LSApplicationQueriesSchemes</key>
+	<array>
+		<string>tel</string>
+		<string>sms</string>
+		<string>mailto</string>
+		<string>whatsapp</string>
+		<string>https</string>
+	</array>
+
+	<!-- Every permission the app asks for, in the words iOS shows -->
+	<key>NSLocationWhenInUseUsageDescription</key>
+	<string>eBlood uses your location to show donors close to the hospital and the way to it.</string>
+	<key>NSCameraUsageDescription</key>
+	<string>eBlood uses the camera to scan your CNIC, check your face and take a profile photo.</string>
+	<key>NSPhotoLibraryUsageDescription</key>
+	<string>eBlood lets you choose a profile photo or the doctor's slip from your photos.</string>
+	<key>NSMicrophoneUsageDescription</key>
+	<string>eBlood needs the microphone only when a video is recorded with the camera.</string>
+	<key>NSContactsUsageDescription</key>
+	<string>eBlood lets you invite friends from your contacts.</string>
+	<key>NSFaceIDUsageDescription</key>
+	<string>eBlood uses Face ID so you can sign in without your password.</string>
+
+	<!-- The app uses only standard encryption (HTTPS) -->
+	<key>ITSAppUsesNonExemptEncryption</key>
+	<false/>
 </dict>
 </plist>

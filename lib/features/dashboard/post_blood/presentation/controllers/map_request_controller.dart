@@ -395,6 +395,7 @@ class MapRequestController extends GetxController {
         if (await Push.send(
             userId: user.id,
             token: user.deviceToken,
+            alerts: user.alerts,
             title: 'Blood Request',
             body:
                 'You have a new blood request from ${payload['name']} for blood ${payload['blood']}.')) {

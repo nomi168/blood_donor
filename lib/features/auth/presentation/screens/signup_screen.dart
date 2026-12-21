@@ -42,7 +42,8 @@ class SignUpScreen extends StatelessWidget {
       return AppSnack.error('Choose your gender.');
     }
     if (!fieldsValid) {
-      return AppSnack.error('Some details need a correction. See the red notes.');
+      return AppSnack.error(
+          'Some details need a correction. See the red notes.');
     }
     if (!c.hasNumber.hasMatch(c.password.text.trim()) ||
         !c.hasSpecialChar.hasMatch(c.password.text.trim())) {
@@ -61,9 +62,8 @@ class SignUpScreen extends StatelessWidget {
     final Map<String, dynamic> payload = {
       'firstname': c.fname.text.trim(),
       'lastname': c.lname.text.trim(),
-      'phonenumber': c.isPakistanNumber
-          ? '0${c.phonenumber.text.trim()}'
-          : c.phone,
+      'phonenumber':
+          c.isPakistanNumber ? '0${c.phonenumber.text.trim()}' : c.phone,
       'email': c.email.text.trim(),
       'location': c.location.text.trim(),
       'bloodgroup': c.selectedIndex1,
