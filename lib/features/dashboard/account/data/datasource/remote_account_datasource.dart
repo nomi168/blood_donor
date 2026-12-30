@@ -108,10 +108,33 @@ class RemoteAccountDatasource {
         'email': email,
         'status': true,
       });
+      await _acceptDonorTerms();
 
       return true;
     } catch (error) {
       rethrow;
+    }
+  }
+
+  /// Takers signed up without the donor terms and accept them in the health
+  /// check. Only the terms page shows this, so a failure does not stop them.
+  Future<void> _acceptDonorTerms() async {
+    try {
+      final QuerySnapshot accepted = await FirebaseFirestore.instance
+          .collection('terms_condition')
+          .where('user_id', isEqualTo: UserController.to.userModel!.id)
+          .get();
+      for (final doc in accepted.docs) {
+        await doc.reference.update({
+          'donation_process': true,
+          'eligibility': true,
+          'hygiene': true,
+          'safety': true,
+          'privacy_policy': true,
+        });
+      }
+    } catch (error) {
+      debugPrint('The accepted terms were not updated: $error');
     }
   }
 

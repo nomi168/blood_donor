@@ -2,7 +2,6 @@ import 'package:blood_donor/core/utils/push.dart';
 import 'dart:async';
 import 'dart:convert';
 
-import 'package:blood_donor/common/ui/ui.dart';
 import 'package:blood_donor/core/constants.dart';
 import 'package:blood_donor/core/utils/api_response.dart';
 import 'package:blood_donor/core/utils/console_logs.dart';
@@ -258,15 +257,6 @@ class HomeController extends GetxController {
   Future<void> getInitTakerData() async {
     await seeTakerAcceptanceList();
   }
-
-  Future<bool> onWillPop(BuildContext context) => confirmDialog(
-        context,
-        icon: Icons.logout_rounded,
-        title: 'Close eBlood?',
-        message: 'You will still get a notification when someone needs you.',
-        confirmLabel: 'Close app',
-        cancelLabel: 'Stay',
-      );
 
 
   Future<void> getCurrentLocation() async {

@@ -1,5 +1,6 @@
 import 'package:blood_donor/common/ui/ui.dart';
 import 'package:blood_donor/features/auth/presentation/controllers/user_controller.dart';
+import 'package:blood_donor/features/auth/presentation/screens/questions_screen.dart';
 import 'package:blood_donor/features/dashboard/account/presentation/controllers/user_swticher_controller.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
@@ -20,19 +21,25 @@ class UserSwitcherScreen extends StatelessWidget {
             if (controller.isLoading) {
               return const Center(child: CircularProgressIndicator());
             }
-            if (current == 'taker' && !controller.checkExistDonor) {
-              return const EmptyView(
-                title: 'This is a taker account',
-                message:
-                    'Taker accounts request blood. They cannot give blood.',
-              );
-            }
+            // Takers who were never a donor may have an illness that makes
+            // their blood unsafe, so they answer the health questions first
+            final bool needsCheck =
+                current == 'taker' && !controller.checkExistDonor;
             final String selected = controller.selectedOption.isEmpty
                 ? current
                 : controller.selectedOption;
             void choose(String role) {
               controller.selectedOption = role;
               controller.update();
+            }
+
+            Future<void> change(String role) async {
+              if (needsCheck) {
+                final bool? safe = await openPage<bool>(
+                    context, const QuestionsScreen.beforeSwitching());
+                if (safe != true) return;
+              }
+              await controller.switchTo(role);
             }
 
             return Column(
@@ -75,7 +82,11 @@ class UserSwitcherScreen extends StatelessWidget {
                   padding: const EdgeInsets.fromLTRB(20, 8, 20, 20),
                   child: Column(children: [
                     if (selected != current) ...[
-                      Text('The app restarts when you switch.',
+                      Text(
+                          needsCheck
+                              ? 'First answer 6 short health questions. Then the app restarts.'
+                              : 'The app restarts when you switch.',
+                          textAlign: TextAlign.center,
                           style: AppText.caption),
                       const SizedBox(height: 10),
                     ],
@@ -85,7 +96,7 @@ class UserSwitcherScreen extends StatelessWidget {
                           : 'Switch to $selected',
                       onPressed: selected == current
                           ? null
-                          : () => controller.switchTo(selected),
+                          : () => change(selected),
                     ),
                   ]),
                 ),

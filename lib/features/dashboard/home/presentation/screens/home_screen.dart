@@ -1,6 +1,7 @@
 import 'package:blood_donor/common/ui/ui.dart';
 import 'package:blood_donor/features/auth/data/models/user_model.dart';
 import 'package:blood_donor/features/auth/presentation/controllers/user_controller.dart';
+import 'package:blood_donor/features/dashboard/assistant/presentation/assistant_screen.dart';
 import 'package:blood_donor/features/dashboard/home/data/models/donor_accept_model.dart';
 import 'package:blood_donor/features/dashboard/home/data/models/taker_model.dart';
 import 'package:blood_donor/features/dashboard/home/presentation/controllers/home_controller.dart';
@@ -96,26 +97,24 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
         init: HomeController(),
         builder: (home) {
           final UserModel? user = users.userModel;
-          return WillPopScope(
-            onWillPop: () => home.onWillPop(context),
-            child: Scaffold(
-              body: SafeArea(
-                bottom: false,
-                child: RefreshIndicator(
-                  color: AppColors.red,
-                  onRefresh: home.refreshData,
-                  child: ListView(
-                    physics: const AlwaysScrollableScrollPhysics(),
-                    padding: const EdgeInsets.fromLTRB(20, 10, 20, 28),
-                    children: [
-                      _Header(user: user),
-                      const SizedBox(height: 20),
-                      if (user != null)
-                        ...(user.type == 'donor'
-                            ? _donor(home, user)
-                            : _taker(home, user)),
-                    ],
-                  ),
+          return Scaffold(
+            floatingActionButton: const AskButton(),
+            body: SafeArea(
+              bottom: false,
+              child: RefreshIndicator(
+                color: AppColors.red,
+                onRefresh: home.refreshData,
+                child: ListView(
+                  physics: const AlwaysScrollableScrollPhysics(),
+                  padding: const EdgeInsets.fromLTRB(20, 10, 20, 92),
+                  children: [
+                    _Header(user: user),
+                    const SizedBox(height: 20),
+                    if (user != null)
+                      ...(user.type == 'donor'
+                          ? _donor(home, user)
+                          : _taker(home, user)),
+                  ],
                 ),
               ),
             ),

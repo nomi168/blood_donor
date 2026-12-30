@@ -1,13 +1,11 @@
 import 'package:blood_donor/common/ui/ui.dart';
-import 'package:blood_donor/core/utils/api_response.dart';
-import 'package:blood_donor/features/auth/presentation/controllers/user_controller.dart';
-import 'package:blood_donor/features/dashboard/account/domain/account_repository.dart';
 import 'package:blood_donor/features/dashboard/account/presentation/screens/account_screen.dart';
 import 'package:blood_donor/features/dashboard/account/presentation/screens/user_swticher.dart';
 import 'package:blood_donor/features/dashboard/chat/presentation/screens/chat_screen.dart';
 import 'package:blood_donor/features/dashboard/feeds/presentation/screens/feed_tab_screen.dart';
 import 'package:blood_donor/features/dashboard/home/presentation/screens/home_screen.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:geolocator/geolocator.dart';
 
 class Dashboard extends StatefulWidget {
@@ -20,10 +18,6 @@ class Dashboard extends StatefulWidget {
 class DashboardState extends State<Dashboard> {
   static const int _home = 2;
   static const int _switcher = 4;
-
-  final AccountRepository _accountRepository = AccountRepository();
-  String selectedOption = '';
-  bool checkExistDonor = false;
 
   final PageController _pageController = PageController(initialPage: _home);
   int _selectedIndex = _home;
@@ -39,25 +33,13 @@ class DashboardState extends State<Dashboard> {
   @override
   void initState() {
     super.initState();
-    justOnlyFindTaker();
+    getLocationPermission();
   }
 
   @override
   void dispose() {
     _pageController.dispose();
     super.dispose();
-  }
-
-  /// Takers who were never a donor have no second role to switch to.
-  Future<void> justOnlyFindTaker() async {
-    checkExistDonor =
-        await checkingDonorSwitcher(UserController.to.userModel!.email);
-    if (!mounted) return;
-    if (UserController.to.userModel!.type == 'taker' && !checkExistDonor) {
-      selectedOption = 'taker';
-    }
-    setState(() {});
-    getLocationPermission();
   }
 
   Future<void> getLocationPermission() async {
@@ -67,13 +49,18 @@ class DashboardState extends State<Dashboard> {
     }
   }
 
-  Future<bool> checkingDonorSwitcher(String email) async {
-    try {
-      return await _accountRepository.checkingDonorSwitcher(email);
-    } catch (e) {
-      Helper.handleError(e, 'Error while checking donor switcher!');
-      return false;
-    }
+  /// Back goes to Home first, and from Home it asks before closing the app.
+  Future<void> _goBack() async {
+    if (_selectedIndex != _home) return _select(_home);
+    final bool close = await confirmDialog(
+      context,
+      icon: Icons.logout_rounded,
+      title: 'Close eBlood?',
+      message: 'You will still get a notification when someone needs you.',
+      confirmLabel: 'Close app',
+      cancelLabel: 'Stay',
+    );
+    if (close) await SystemNavigator.pop();
   }
 
   void _select(int index) {
@@ -88,11 +75,11 @@ class DashboardState extends State<Dashboard> {
 
   @override
   Widget build(BuildContext context) {
-    return WillPopScope(
-      onWillPop: () async {
-        if (_selectedIndex == _home) return true;
-        _select(_home);
-        return false;
+    // Android 16 no longer asks WillPopScope, so back is always handled here
+    return PopScope(
+      canPop: false,
+      onPopInvokedWithResult: (popped, _) {
+        if (!popped) _goBack();
       },
       child: Scaffold(
         body: PageView(
@@ -103,13 +90,12 @@ class DashboardState extends State<Dashboard> {
         bottomNavigationBar: DropNavBar(
           selected: _selectedIndex,
           onSelected: _select,
-          items: [
-            const DropNavItem(0, 'Feed', Icons.water_drop_outlined),
-            const DropNavItem(_home, 'Home', Icons.home_outlined),
-            if (selectedOption != 'taker')
-              const DropNavItem(_switcher, 'Switch', Icons.swap_horiz_rounded),
-            const DropNavItem(1, 'Chat', Icons.chat_bubble_outline_rounded),
-            const DropNavItem(3, 'Account', Icons.person_outline_rounded),
+          items: const [
+            DropNavItem(0, 'Feed', Icons.water_drop_outlined),
+            DropNavItem(_home, 'Home', Icons.home_outlined),
+            DropNavItem(_switcher, 'Switch', Icons.swap_horiz_rounded),
+            DropNavItem(1, 'Chat', Icons.chat_bubble_outline_rounded),
+            DropNavItem(3, 'Account', Icons.person_outline_rounded),
           ],
         ),
       ),

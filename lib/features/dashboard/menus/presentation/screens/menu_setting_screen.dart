@@ -1,4 +1,5 @@
 import 'package:blood_donor/common/ui/ui.dart';
+import 'package:blood_donor/features/dashboard/assistant/presentation/assistant_screen.dart';
 import 'package:blood_donor/features/dashboard/menus/presentation/screens/Invite_screen.dart';
 import 'package:blood_donor/features/dashboard/menus/presentation/screens/faqs_screen.dart';
 import 'package:blood_donor/features/dashboard/menus/presentation/screens/help_center_screen.dart';
@@ -26,6 +27,8 @@ class MenuSettingScreen extends StatelessWidget {
                 const InviteScreen()),
             row(Icons.support_agent_rounded, 'Help center',
                 const HelpCenterScreen()),
+            row(Icons.question_answer_outlined, 'Ask about blood',
+                const AssistantScreen()),
             row(Icons.help_outline_rounded, 'Questions and answers',
                 const FAQsScreen()),
             row(Icons.description_outlined, 'Terms and conditions',

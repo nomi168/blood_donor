@@ -30,7 +30,15 @@ const List<(String, String)> _questions = [
 /// tapping a drop goes back to its question.
 class QuestionsScreen extends StatefulWidget {
   final Map<String, dynamic> payload;
-  const QuestionsScreen({super.key, required this.payload});
+
+  /// Asked again before a taker becomes a donor. Nothing is created then: the
+  /// page closes with true when it is safe to give blood, otherwise false.
+  final bool isSwitching;
+  const QuestionsScreen({super.key, required this.payload})
+      : isSwitching = false;
+  const QuestionsScreen.beforeSwitching({super.key})
+      : payload = const {},
+        isSwitching = true;
 
   @override
   State<QuestionsScreen> createState() => _QuestionsScreenState();
@@ -73,6 +81,7 @@ class _QuestionsScreenState extends State<QuestionsScreen> {
     }
     final bool receiveOnly =
         c.Q1 == 'Yes' || c.Q2 == 'Yes' || c.Q4 == 'Yes' || c.Q5 == 'Yes';
+    if (widget.isSwitching) return _finishSwitching(safe: !receiveOnly);
     if (!receiveOnly) return _createAccount(c, type: 'donor');
 
     final bool create = await confirmDialog(
@@ -85,6 +94,22 @@ class _QuestionsScreenState extends State<QuestionsScreen> {
       cancelLabel: 'Check my answers',
     );
     if (create) await _createAccount(c, type: 'taker');
+  }
+
+  Future<void> _finishSwitching({required bool safe}) async {
+    if (!safe) {
+      final bool stay = await confirmDialog(
+        context,
+        icon: Icons.favorite_border_rounded,
+        title: 'You stay a taker',
+        message:
+            'Your answers show that giving blood would not be safe for you or the patient. You can still request blood.',
+        confirmLabel: 'Okay',
+        cancelLabel: 'Check my answers',
+      );
+      if (!stay) return;
+    }
+    if (mounted) Navigator.pop(context, safe);
   }
 
   Future<void> _createAccount(QuestionsController c,
@@ -168,7 +193,7 @@ class _QuestionsScreenState extends State<QuestionsScreen> {
                 ),
                 const SizedBox(height: 16),
                 if (review)
-                  AppButton('Create account',
+                  AppButton(widget.isSwitching ? 'Continue' : 'Create account',
                       onPressed: () => _submit(controller))
                 else
                   Row(children: [

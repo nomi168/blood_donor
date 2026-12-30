@@ -66,10 +66,8 @@ class UserSwticherController extends GetxController {
   /// Saves the new role and restarts the app in it.
   Future<void> switchTo(String role) async {
     final String email = UserController.to.userModel!.email;
-    // Saved once, it lets a taker switch back to donor
-    final bool ready = role != 'taker' ||
-        checkExistDonor ||
-        await addingDonorSwitcher(email);
+    // Saved once, it lets somebody who passed the health check switch freely
+    final bool ready = checkExistDonor || await addingDonorSwitcher(email);
     if (ready && await updateUserType(role, email)) {
       await _restart();
     } else {
